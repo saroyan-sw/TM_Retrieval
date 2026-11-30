@@ -1,0 +1,18 @@
+{
+  "protocol_id": "random_phase_64",
+  "notes": "Matches the last tm_retrieval_edvard.ipynb calibration: 64 macropixels (8x8 grid of 128 px), 5 px gaps, levels in [0, 255), 2000 train and 300 test probes. Seeds feed numpy default_rng, so probe sequences differ from the legacy np.random.seed draws.",
+  "pattern": {
+    "n_modes": 64,
+    "max_level": 255,
+    "gap_pixels": 5,
+    "segment_factor": 1.0,
+    "bias_level": 128
+  },
+  "capture": {
+    "warmup_frames": 2
+  },
+  "splits": {
+    "train": {"n_patterns": 2000, "seed": 42},
+    "test": {"n_patterns": 300, "seed": 40}
+  }
+}
