@@ -177,3 +177,48 @@ trials, and measured estimates under both budgets.
 preserve statuses and denominators. The
 [measured estimates](docs/results/i12_rice_estimates.npz) store a matrix
 per method and budget arm, in the frozen detector order.
+
+## Paper phase-SLM calibration follow-up
+
+The original I12 archive remains an exploratory protocol comparison. A separate
+paper-style phase calibration uses all 19,200 released calibration patterns
+(12 per input mode) and the five supplied test patterns. Its prVBEM pilot learns
+noise while keeping the pilot's coefficient prior fixed; the posterior second
+moment supplies the shared coefficient variance for prGAMP. This avoids the
+observed collapse caused by learning both variances in the original I12 run.
+The pilot policy is an explicit interpretation of the paper's prVBEM defaults,
+not a verified match to the authors' executable.
+
+```powershell
+$env:OPENBLAS_NUM_THREADS='1'
+$env:MKL_NUM_THREADS='1'
+$env:OMP_NUM_THREADS='1'
+.\.venv\Scripts\python.exe scripts/run_i12.py rice --config configs/benchmarks/iccp2017_phase_calibration.json --workers 1 --output runs/new_phase_calibration --summary runs/new_phase_calibration_summary.json
+.\.venv\Scripts\python.exe scripts/check_i12.py --scope rice --output runs/new_phase_calibration
+```
+
+The completed 32-detector follow-up is archived in
+`docs/results/iccp2017_phase_calibration_summary.json` and its coefficient
+archive. It has 32/32 finite rows and a pooled test relative amplitude
+residual of 0.519. No row met the solver convergence criterion in the paper's
+fixed 50 iterations.
+
+For a full camera calibration, first initialize `runs/iccp2017_phase_full`
+with one tile, then run `scripts/launch_iccp_phase_full.ps1`. Each worker
+receives a disjoint detector range and resumes from completed tiles. The
+full-frame checker recomputes test errors from saved coefficients. Once at
+least 6,400 detector rows have finite estimates, the imaging command can
+recover the supplied test patterns from their camera measurements:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/check_iccp_phase_full.py --output runs/iccp2017_phase_full --require-complete
+.\.venv\Scripts\python.exe scripts/reconstruct_iccp_phase.py --calibration runs/iccp2017_phase_full --max-training-residual 0.4 --output runs/iccp2017_phase_images
+```
+
+The second stage uses explicitly labelled Wirtinger Flow image retrieval.
+The optional 0.4 training-residual threshold reproduces the paper's
+detector-selection rule at the imaging stage; calibration coverage always
+retains every attempted row.
+The paper does not identify all imaging-stage solver settings, so its results
+must be compared as a separate implementation variant. The full-frame
+calibration is compute intensive and may take hours on this machine.

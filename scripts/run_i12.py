@@ -15,6 +15,7 @@ import numpy as np
 import scipy
 
 from tmbench.adapters.rice_phase import load
+from tmbench.data import CalibrationSplit
 from tmbench.benchmark import AMP_METHODS, PAPER_ITERATIONS, fit, method_family, prepare
 from tmbench.benchmark import prediction_metrics, training_variances
 from tmbench.fit import write_json
@@ -202,9 +203,28 @@ def make_rice_cache(cfg, output):
     dataset = load(RICE_DATA, manifest, policy)
     load_seconds = time.perf_counter()-start
     train = dataset.train
+    validation = dataset.validation
+    training_policy = cfg.get('rice_training_policy', 'frozen_split')
+    if training_policy == 'all_calibration':
+        # The paper calibrates with all 12N released patterns. Keep its five
+        # separate test patterns untouched; there is no validation arm here.
+        order = np.argsort(np.concatenate((train.source_indices, validation.source_indices)))
+        train = CalibrationSplit(
+            np.concatenate((train.X, validation.X))[order],
+            np.concatenate((train.intensities, validation.intensities))[order],
+            np.concatenate((train.valid, validation.valid))[order],
+            np.concatenate((train.source_indices, validation.source_indices))[order],
+            train.detector_ids,
+        )
+        validation = CalibrationSplit(
+            validation.X[:0], validation.intensities[:0], validation.valid[:0],
+            validation.source_indices[:0], validation.detector_ids,
+        )
+    elif training_policy != 'frozen_split':
+        raise ValueError(f'Unknown Rice training policy: {training_policy}')
     arrays = dict(detector_ids=train.detector_ids)
     for name in ('train', 'validation', 'test'):
-        split = getattr(dataset, name)
+        split = {'train': train, 'validation': validation, 'test': dataset.test}[name]
         arrays.update({f'{name}_X': split.X, f'{name}_Y': split.amplitudes,
                        f'{name}_valid': split.valid, f'{name}_indices': split.source_indices})
     write_arrays(cache, **arrays)
@@ -214,12 +234,20 @@ def make_rice_cache(cfg, output):
     y = arrays['train_Y'][:, 0]
     noise, prior = training_variances(design.X, y, cfg['assumed_training_noise_fraction'])
     detector = int(train.detector_ids[0])
+    pilot_policy = cfg.get('rice_pilot_policy', 'learn_both')
+    if pilot_policy not in ('learn_both', 'learn_noise_posterior_prior'):
+        raise ValueError(f'Unknown Rice pilot policy: {pilot_policy}')
     result = prvbem(design, y, noise, prior, dict(max_iter=50, min_iter=50, learn_noise=True,
-                                                 learn_prior=True), [cfg['seed'], detector, 501])
+                                                 learn_prior=pilot_policy == 'learn_both'),
+                    [cfg['seed'], detector, 501])
+    transferred_prior = (float(np.mean(abs(result.x)**2 + result.variance))
+                         if pilot_policy == 'learn_noise_posterior_prior' else result.prior_variance)
     report = dict(detector=detector, estimate_norm=float(np.linalg.norm(result.x)),
                   training_relative_residual=result.history[-1]['relative_amplitude_residual'],
                   initial_noise=noise, initial_prior=prior, noise_variance=result.noise_variance,
-                  prior_variance=result.prior_variance, status=result.status, iterations=len(result.history),
+                  prior_variance=transferred_prior, vbem_prior_variance=result.prior_variance,
+                  pilot_policy=pilot_policy, training_policy=training_policy,
+                  status=result.status, iterations=len(result.history),
                   prepare_cpu_seconds=prepare_cpu, pilot_and_preparation_cpu_seconds=time.process_time()-cpu,
                   pilot_and_preparation_wall_seconds=time.perf_counter()-wall, load_wall_seconds=load_seconds,
                   cache_sha256=hashlib.sha256(cache.read_bytes()).hexdigest(), source_manifest=manifest,
@@ -230,12 +258,16 @@ def make_rice_cache(cfg, output):
 
 
 def run_rice(family, indices, cfg, output, pilot):
+    nominal = tuple(cfg.get('rice_methods', METHODS))
+    matched = tuple(cfg.get('rice_matched_methods', MATCHED))
+    methods = tuple(dict.fromkeys(nominal + matched))
     with np.load(output/'rice_data.npz', allow_pickle=False) as data:
         ids = data['detector_ids']
         entries = [
             (method, arm, index, output/'rice'/arm/method/f'{int(ids[index])}.json')
-            for method in METHODS if method_family(method) == family
-            for arm in ('nominal', 'matched') if arm == 'nominal' or method in MATCHED
+            for method in methods if method_family(method) == family
+            for arm in ('nominal', 'matched')
+            if (arm == 'nominal' and method in nominal) or (arm == 'matched' and method in matched)
             for index in indices
         ]
         pending = [item for item in entries if not item[-1].exists()]
@@ -335,12 +367,14 @@ def summarize(cfg, output, destination=None, trials_archive=None):
     expected = Counter()
     measured_expected = {
         (arm, method): len(read_json(RICE_POLICY)['detector_ids'])
-        for arm in ('nominal', 'matched') for method in (METHODS if arm == 'nominal' else MATCHED)
+        for arm in ('nominal', 'matched') for method in (
+            cfg.get('rice_methods', METHODS) if arm == 'nominal' else cfg.get('rice_matched_methods', MATCHED))
     }
-    for suite in ('figures', 'timing'):
-        for case in cases(cfg, suite):
-            for method, variance in simulation_methods(case, cfg):
-                expected[(case[0], method, variance if method in AMP_METHODS else 'none')] += 1
+    if cfg.get('simulation_enabled', True):
+        for suite in ('figures', 'timing'):
+            for case in cases(cfg, suite):
+                for method, variance in simulation_methods(case, cfg):
+                    expected[(case[0], method, variance if method in AMP_METHODS else 'none')] += 1
     simulated, measured, raw_records = defaultdict(list), defaultdict(list), []
     for path in sorted((output/'simulation').glob('*/*.json')):
         trial = read_json(path)
@@ -398,6 +432,8 @@ def provenance(cfg, output):
 
 
 def simulation_jobs(cfg, suite, output):
+    if not cfg.get('simulation_enabled', True):
+        return []
     planned = list(cases(cfg, suite))
     # Large image trials begin first so the long cases overlap the sweep.
     planned.sort(key=lambda case: (not case[-1], -case[3], case[0], case[5]))
@@ -409,7 +445,12 @@ def rice_jobs(cfg, output):
     pilot = make_rice_cache(cfg, output)
     detectors = len(pilot['source_policy']['detector_ids'])
     chunk = cfg['rice_detector_chunk_size']
-    by_family = ('phaselift', 'prsamp', 'prvamp', 'prgamp', 'phasemax', 'gs', 'wf', 'prvbem')
+    selected = set(cfg.get('rice_methods', METHODS)) | set(cfg.get('rice_matched_methods', MATCHED))
+    if not selected <= set(METHODS):
+        raise ValueError(f'Unknown Rice methods: {sorted(selected-set(METHODS))}')
+    by_family = [family for family in ('phaselift', 'prsamp', 'prvamp', 'prgamp',
+                                      'phasemax', 'gs', 'wf', 'prvbem')
+                 if any(method_family(method) == family for method in selected)]
     return [(run_rice, (family, list(range(first, min(first+chunk, detectors))), cfg, output, pilot))
             for first in range(0, detectors, chunk) for family in by_family]
 

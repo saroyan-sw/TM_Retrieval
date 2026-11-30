@@ -55,7 +55,7 @@ def check_simulations(output, cfg, study_prefixes=('',)):
     return count
 
 
-def check_rice(output, pilot, estimates_destination=None):
+def check_rice(output, pilot, estimates_destination=None, cfg=None):
     count = 0
     matrices, keys, statuses = [], [], []
     path = output/'rice_data.npz'
@@ -64,7 +64,9 @@ def check_rice(output, pilot, estimates_destination=None):
         ids = data['detector_ids']
         assert ids.tolist() == pilot['source_policy']['detector_ids']
         assert pilot['detector'] == ids[0]
-        for arm, methods in [('nominal', METHODS), ('matched', MATCHED)]:
+        cfg = cfg or {}
+        for arm, methods in [('nominal', cfg.get('rice_methods', METHODS)),
+                             ('matched', cfg.get('rice_matched_methods', MATCHED))]:
             for method in methods:
                 records, estimates, evaluated_indices = [], [], []
                 saved_statuses = []
@@ -95,6 +97,9 @@ def check_rice(output, pilot, estimates_destination=None):
                 rows = np.stack(estimates)
                 for name in ('train', 'validation', 'test'):
                     X = data[f'{name}_X'].astype(float)
+                    if len(X) == 0:
+                        assert all(record.get(name) is None for record in records)
+                        continue
                     predicted = np.abs(X @ rows.real.T + 1j*(X @ rows.imag.T))
                     observed = data[f'{name}_Y'][:, evaluated_indices]
                     masks = data[f'{name}_valid'][:, evaluated_indices]
@@ -119,10 +124,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--rice-estimates', type=Path)
+    parser.add_argument('--scope', choices=('all', 'rice'), default='all')
     args = parser.parse_args()
     cfg = read_json(args.output/'provenance.json')['config']
-    simulated = check_simulations(args.output, cfg)
-    measured = check_rice(args.output, read_json(args.output/'rice_pilot.json'), args.rice_estimates)
+    simulated = check_simulations(args.output, cfg) if args.scope == 'all' else 0
+    measured = check_rice(args.output, read_json(args.output/'rice_pilot.json'),
+                          args.rice_estimates, cfg)
     print(f'Verified coverage and errors for {simulated} simulated fits and {measured} measured detector fits.')
 
 

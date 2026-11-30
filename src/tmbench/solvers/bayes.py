@@ -134,6 +134,59 @@ def prgamp(design, y, noise, prior, config, seed, *, stop=None):
     return Result(a, c, design.forward(a), status, history, noise, prior)
 
 
+def prgamp_batch(design, amplitudes, noise, prior, config, seeds):
+    """Fit independent detector rows together under a fixed iteration budget.
+
+    The columns are separate prGAMP problems sharing the same probe matrix.
+    This uses matrix products for the expensive forward and adjoint steps and
+    the same channel, damping and precision floor as :func:`prgamp`.
+    """
+    y = np.asarray(amplitudes, dtype=float)
+    if y.ndim != 2 or y.shape[0] != design.P or not y.shape[1]:
+        raise ValueError('Expected a nonempty (patterns, detectors) amplitude matrix')
+    rows = y.shape[1]
+    noise = np.broadcast_to(np.asarray(noise, dtype=float), (rows,))
+    prior = np.broadcast_to(np.asarray(prior, dtype=float), (rows,))
+    if (not np.isfinite(y).all() or np.any(y < 0) or
+            not np.all(np.any(y > 0, axis=0)) or
+            not np.isfinite(noise).all() or np.any(noise <= 0) or
+            not np.isfinite(prior).all() or np.any(prior <= 0)):
+        raise ValueError('Every detector needs finite, positive-energy data and variances')
+    if len(seeds) != rows:
+        raise ValueError('Need one initialization seed per detector')
+    damping = config.get('damping', 1.)
+    iterations = config['max_iter']
+    if not 0 < damping <= 1 or type(iterations) is not int or iterations < 1:
+        raise ValueError('Invalid prGAMP batch configuration')
+    starts = []
+    for j, seed in enumerate(seeds):
+        rng = np.random.default_rng(seed)
+        starts.append(np.sqrt(prior[j]/2) *
+                      (rng.standard_normal(design.N) + 1j*rng.standard_normal(design.N)))
+    a = np.column_stack(starts)
+    c = np.broadcast_to(prior, (design.N, rows)).copy()
+    s = np.zeros((design.P, rows), complex)
+    ts = np.zeros((design.P, rows))
+    floor = 1e-12 / prior
+    unit_magnitude = bool(np.all(design.power == 1))
+    for _ in range(iterations):
+        old_a, old_c, old_s, old_ts = a, c, s, ts
+        V = np.maximum(np.sum(c, axis=0, keepdims=True) if unit_magnitude else design.power @ c,
+                       1e-12 * noise)
+        p = design.X @ a - V*s
+        z, vz = channel(p, V, y, noise)
+        s = (1-damping)*old_s + damping*(z-p)/V
+        ts = (1-damping)*old_ts + damping*(1-vz/V)/V
+        precision = (np.sum(ts, axis=0, keepdims=True) if unit_magnitude else design.power.T @ ts)
+        vr = 1 / np.maximum(precision, floor)
+        r = a + vr * (design.H @ s)
+        a = (1-damping)*old_a + damping*prior/(prior+vr)*r
+        c = (1-damping)*old_c + damping*prior*vr/(prior+vr)
+        if not np.isfinite(a).all() or not np.isfinite(c).all():
+            raise FloatingPointError('Nonfinite batched prGAMP state')
+    return a.T
+
+
 def phase_mean(field, y, noise):
     """Mean of y*exp(i theta) under the mean-field phase factor (not GAMP)."""
     radius = abs(field)
