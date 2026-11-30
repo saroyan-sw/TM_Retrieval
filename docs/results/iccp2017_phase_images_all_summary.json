@@ -1,0 +1,52 @@
+[
+  {
+    "test_pattern_id": 0,
+    "detector_rows": 65536,
+    "max_training_residual": null,
+    "status": "max_iter_reached",
+    "iterations": 500,
+    "phase_nmse": 1.1657660447041747,
+    "relative_amplitude_residual": 1.1619300233643652,
+    "binary_pattern_accuracy": 0.535
+  },
+  {
+    "test_pattern_id": 1,
+    "detector_rows": 65536,
+    "max_training_residual": null,
+    "status": "max_iter_reached",
+    "iterations": 500,
+    "phase_nmse": 1.1867109447508901,
+    "relative_amplitude_residual": 1.1591622909180024,
+    "binary_pattern_accuracy": 0.534375
+  },
+  {
+    "test_pattern_id": 2,
+    "detector_rows": 65536,
+    "max_training_residual": null,
+    "status": "max_iter_reached",
+    "iterations": 500,
+    "phase_nmse": 1.1916382502627851,
+    "relative_amplitude_residual": 1.1642466348530682,
+    "binary_pattern_accuracy": 0.535625
+  },
+  {
+    "test_pattern_id": 3,
+    "detector_rows": 65536,
+    "max_training_residual": null,
+    "status": "max_iter_reached",
+    "iterations": 500,
+    "phase_nmse": 1.1619742108595859,
+    "relative_amplitude_residual": 1.1616387450801617,
+    "binary_pattern_accuracy": 0.546875
+  },
+  {
+    "test_pattern_id": 4,
+    "detector_rows": 65536,
+    "max_training_residual": null,
+    "status": "max_iter_reached",
+    "iterations": 500,
+    "phase_nmse": 1.2115549740272369,
+    "relative_amplitude_residual": 1.1677333537866954,
+    "binary_pattern_accuracy": 0.53125
+  }
+]

@@ -36,21 +36,36 @@ The saved estimates and scores were independently replayed by
 
 ## Full-frame and imaging work
 
-`scripts/run_iccp_phase_full.py` fits the complete 65,536-detector camera in
+`scripts/run_iccp_phase_full.py` fitted the complete 65,536-detector camera in
 resumable 32-row tiles. Its batch prGAMP computes independent row updates with
 shared matrix products. Numerical tests match the scalar solver on real and
 complex probes; a real Rice tile matched its separately fitted detector 8208
-to relative coefficient discrepancy 2.5e-15. The tile checker recomputes
-held-out prediction errors. The full job is running under
-`runs/iccp2017_phase_full`; `summary.json` records current coverage.
+to relative coefficient discrepancy 2.5e-15. The tile checker independently
+recomputed held-out prediction errors and verified 65,536/65,536 detector
+estimates. All rows reached the fixed 50-iteration budget without a convergence
+flag. The pooled held-out relative amplitude residual is 0.47724; 36,044
+rows pass the 0.4 training-residual threshold. The compact archived result is
+`docs/results/iccp2017_phase_full_summary.json`; full tile coefficients remain
+in `runs/iccp2017_phase_full`.
 
-Once at least 6,400 detector estimates exist, the second retrieval stage can
-run with `scripts/reconstruct_iccp_phase.py`. It uses a previously calibrated
-TM and the released test speckle frames to recover the unknown input patterns.
-The implemented imaging solver is Wirtinger Flow and is labelled as such.
-The paper does not fully specify its imaging solver settings. The five test
-patterns were previously reported by this project, so these are replication
-checks rather than a fresh confirmatory test set.
+The second retrieval stage ran on all five test patterns with the filtered
+36,044-row TM and again with all 65,536 rows. It uses Wirtinger Flow and is
+labelled as such. The filtered image phase NMSEs are 1.090-1.129 and binary
+pattern accuracies are 0.536-0.551; the all-row results are worse. Thus the
+present image solver does not reproduce the paper's recognizable images.
+Summaries are in `docs/results/iccp2017_phase_images_filtered_summary.json`
+and `docs/results/iccp2017_phase_images_all_summary.json`. The paper does not
+fully specify its imaging solver settings. The five test patterns were
+previously reported by this project, so these are replication checks rather
+than a fresh confirmatory test set.
+
+As a calibration reference, a separate read-only prediction from the authors'
+released phase `A_prVAMP.mat` scored 0.48474 pooled held-out amplitude
+residual, compared with 0.47724 from our prGAMP matrix. The authors' released
+phase `A_GS.mat` scored 0.48896. These comparisons use the five released test
+frames and do not establish coefficient-level equivalence. They suggest that
+the current imaging failure cannot be attributed solely to an unusually high
+test-frame prediction residual from our calibrated matrix.
 
 ## Measured amplitude-SLM release
 
@@ -83,8 +98,8 @@ paper figure's near-baseline behavior but **does not follow Table 3's stated
 random start**. It is a labelled sensitivity analysis, not a replacement for
 the archived random-anchor result.
 
-- Complete and verify the full phase camera fit, then reconstruct and score
-  the paper's displayed test patterns. Report image quality before any denoiser.
+- Investigate and replace the unsuccessful phase imaging solver, using the
+  authors' released matrix as a control and comparing both before denoising.
 - Refit the 64 x 64 amplitude-SLM TM from its 49,152 raw calibration pairs
   with prVAMP and repeat image recovery, or explicitly use the released
   prVAMP matrix as a published-matrix imaging baseline. These are distinct

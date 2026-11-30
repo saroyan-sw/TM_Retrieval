@@ -220,8 +220,12 @@ The optional 0.4 training-residual threshold reproduces the paper's
 detector-selection rule at the imaging stage; calibration coverage always
 retains every attempted row.
 The paper does not identify all imaging-stage solver settings, so its results
-must be compared as a separate implementation variant. The full-frame
-calibration is compute intensive and may take hours on this machine.
+must be compared as a separate implementation variant. The complete phase
+run passed verification with 65,536/65,536 finite detector estimates and a
+pooled held-out amplitude residual of 0.477. The present Wirtinger Flow image
+stage failed to recover the five patterns: filtered binary accuracies were
+0.536-0.551. See [replication status](docs/paper_replication_status.md) and
+the archived full-frame and image summaries in `docs/results/`.
 
 ## Released 64x64 amplitude-SLM benchmark
 

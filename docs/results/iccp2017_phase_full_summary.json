@@ -1,0 +1,12 @@
+{
+  "planned_detector_rows": 65536,
+  "completed_detector_rows": 65536,
+  "finite_detector_rows": 65536,
+  "test_observations": 327680,
+  "test_relative_amplitude_residual": 0.47723855468123444,
+  "test_amplitude_mse": 4.2677853172419375,
+  "tile_statuses": {
+    "max_iter_reached": 65536
+  },
+  "total_tile_wall_seconds": 188823.24233149667
+}
