@@ -222,3 +222,19 @@ retains every attempted row.
 The paper does not identify all imaging-stage solver settings, so its results
 must be compared as a separate implementation variant. The full-frame
 calibration is compute intensive and may take hours on this machine.
+
+## Released 64x64 amplitude-SLM benchmark
+
+The Rice dataset's `Coherent_Data/AmpSLM_64x64` folder contains 49,152
+training pairs, six test pairs, and the authors' GS and prVAMP matrices.
+Score those released matrices against all test camera frames with:
+
+```powershell
+$env:OPENBLAS_NUM_THREADS='1'
+.\.venv\Scripts\python.exe scripts/audit_iccp_amplitude_release.py --dataset 'C:\Users\erik.saroyan\Downloads\TransmissionMatrices\TransmissionMatrices\Coherent_Data\AmpSLM_64x64' --output docs\results\iccp2017_amplitude_release_audit.json
+```
+
+The archived audit reports pooled held-out relative amplitude residuals of
+0.382 for GS and 0.358 for prVAMP. It evaluates the released coefficients;
+it does not independently refit the 64x64 transmission matrix. See
+[replication status](docs/paper_replication_status.md) for that distinction.

@@ -52,7 +52,27 @@ The paper does not fully specify its imaging solver settings. The five test
 patterns were previously reported by this project, so these are replication
 checks rather than a fresh confirmatory test set.
 
-## Remaining paper components
+## Measured amplitude-SLM release
+
+The complete Rice `AmpSLM_64x64` release is now available locally. HDF5
+inspection confirms 49,152 calibration pairs, six held-out test pairs, 4,096
+SLM modes, and 65,536 camera pixels. The release also includes the authors'
+fitted `A_GS` and `A_prVAMP` matrices. The release ReadMe mistakenly calls the
+64 x 64 folder a 16 x 16 resolution; the matrix shapes and source scripts
+confirm 64 x 64. All six test patterns have grayscale values, and none of the
+test camera observations are saturated at 255.
+
+`scripts/audit_iccp_amplitude_release.py` independently predicts every
+held-out camera amplitude from each released matrix. The pooled relative
+amplitude residuals are 0.38245 for GS and 0.35848 for prVAMP. Their median
+released training residuals are 0.08046 and 0.07475, respectively; all 65,536
+rows pass the source imaging script's 0.4 row threshold. Details are saved in
+`docs/results/iccp2017_amplitude_release_audit.json`. This is an evaluation of
+the published matrices, not a new calibration fit. The author-supplied
+calibration script requires MATLAB, GPU acceleration, and the gampmatlab
+toolbox; those are not present in the current workspace.
+
+## Other remaining components
 
 A paired 50-trial diagnostic at the paper's Gaussian 256-mode, 12N setting
 isolated the PhaseMax anchor difference. With 50 ADMM updates, the paper-style
@@ -65,9 +85,10 @@ the archived random-anchor result.
 
 - Complete and verify the full phase camera fit, then reconstruct and score
   the paper's displayed test patterns. Report image quality before any denoiser.
-- Add the paper's measured 64 × 64 amplitude-SLM calibration and imaging arm.
-  Its required raw calibration files are not in this workspace. The smaller
-  AmpSLM_16x16 candidate is not a substitute for that physical experiment.
+- Refit the 64 x 64 amplitude-SLM TM from its 49,152 raw calibration pairs
+  with prVAMP and repeat image recovery, or explicitly use the released
+  prVAMP matrix as a published-matrix imaging baseline. These are distinct
+  claims and should be reported separately.
 - Resolve solver-level parity for PhaseLift, PhaseMax and binary-amplitude
   prSAMP/GS cases before claiming numerical reproduction of the paper's
   simulation plots. The exact historical executables and some generator

@@ -1,0 +1,46 @@
+{
+  "source": "Rice TransmissionMatrices 2017-11-21 AmpSLM_64x64",
+  "task": "held-out prediction using released TMs; no refitting",
+  "training_patterns": 49152,
+  "test_patterns": 6,
+  "input_modes": 4096,
+  "detector_pixels": 65536,
+  "saturated_test_observations_per_pattern": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "matrices": {
+    "A_GS": {
+      "released_training_residual_median": 0.08046479523181915,
+      "released_training_residual_below_0_4": 65536,
+      "released_reconstruction_seconds": 4643.327374,
+      "test_relative_amplitude_residual": [
+        0.49997106427465093,
+        0.2264435660090187,
+        0.28208784202630577,
+        0.21290811134137408,
+        0.409808119736382,
+        0.43276874491729006
+      ],
+      "pooled_test_relative_amplitude_residual": 0.3824511012692802
+    },
+    "A_prVAMP": {
+      "released_training_residual_median": 0.07474643364548683,
+      "released_training_residual_below_0_4": 65536,
+      "released_reconstruction_seconds": 8390.118686,
+      "test_relative_amplitude_residual": [
+        0.46750647065105994,
+        0.1967251046044186,
+        0.2830340868538646,
+        0.18448486990322968,
+        0.3811250265180523,
+        0.41113807933932683
+      ],
+      "pooled_test_relative_amplitude_residual": 0.3584832907010386
+    }
+  }
+}
