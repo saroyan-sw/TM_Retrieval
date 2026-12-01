@@ -190,7 +190,45 @@ def _stages(protocol: dict, layout: MacropixelLayout) -> list[dict]:
     for stage in stages:
         if "levels" in stage:
             stage["render"] = lambda k, levels=stage["levels"]: layout.render(levels[k])
+    _check_distinct(protocol, stages)
     return stages
+
+
+def _check_distinct(protocol: dict, stages: list[dict]) -> None:
+    """Refuse protocols whose probe sets share a seed or any identical probe.
+
+    Train, test, the repeat probes and the light-check probe must be
+    independent draws; a shared seed would silently make e.g. test == train.
+    """
+    seeds = {f"split {name}": split["seed"] for name, split in protocol["splits"].items()}
+    if any(s["kind"] == "repeat" for s in stages):
+        seeds["repeats"] = protocol["repeats"]["seed"]
+    if any(s["kind"] == "dark" for s in stages):
+        seeds["dark check_seed"] = protocol["dark"].get("check_seed", 0)
+    by_seed = {}
+    for owner, seed in seeds.items():
+        if seed in by_seed:
+            raise ValueError(f"{owner} and {by_seed[seed]} share seed {seed}; use distinct seeds")
+        by_seed[seed] = owner
+
+    # repeat_start and repeat_end deliberately show the same probes: one group.
+    groups = {}
+    for stage in stages:
+        if stage["kind"] == "dark":
+            rows = stage["save"]["check_levels"][None, :]
+            group = "light-check probe"
+        elif "levels" in stage:
+            rows = stage["levels"]
+            group = "repeat probes" if stage["kind"] == "repeat" else stage["name"]
+        else:
+            continue
+        groups.setdefault(group, set()).update(row.tobytes() for row in rows)
+    names = list(groups)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            shared = len(groups[a] & groups[b])
+            if shared:
+                raise ValueError(f"{shared} identical probe(s) in both {a} and {b}")
 
 
 def run_capture(hardware: dict, protocol: dict, output: Path, slm, camera,

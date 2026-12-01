@@ -288,6 +288,22 @@ class DarkAndRepeatTests(unittest.TestCase):
                 run_capture(hw, FULL_PROTOCOL, Path(tmp) / "cap", slm, camera,
                             progress=False, light_switch=forgot_to_unblock)
 
+    def test_probe_sets_must_be_distinct(self):
+        hw, slm, camera = self._devices()
+        layout = layout_for(hw, FULL_PROTOCOL)
+        from tmbench.acquisition.capture import _stages
+        same_seed = json.loads(json.dumps(FULL_PROTOCOL))
+        same_seed["splits"]["test"]["seed"] = same_seed["splits"]["train"]["seed"]
+        with self.assertRaisesRegex(ValueError, "share seed"):
+            _stages(same_seed, layout)
+        # Two levels and two modes allow only 4 probes: train and test must collide.
+        tiny = {"pattern": {"n_modes": 2, "max_level": 2, "gap_pixels": 5},
+                "splits": {"train": {"n_patterns": 20, "seed": 1},
+                           "test": {"n_patterns": 20, "seed": 2}}}
+        with self.assertRaisesRegex(ValueError, "identical probe"):
+            _stages(tiny, layout_for(hw, tiny))
+        _stages(FULL_PROTOCOL, layout)  # the real layout passes
+
     def test_dark_frames_need_light_switch(self):
         hw, slm, camera = self._devices()
         with tempfile.TemporaryDirectory() as tmp:
