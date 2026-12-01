@@ -64,6 +64,7 @@ class SimulatedCamera:
         self._scale = peak_counts / 3.0  # mean speckle intensity ~1 -> a third of peak
         self._noise = read_noise
         self._rng = rng
+        self.light = True  # False stands for a blocked laser (dark frames)
 
     def macropixel_field(self) -> np.ndarray:
         """Mean complex field over each macropixel's active area."""
@@ -85,7 +86,10 @@ class SimulatedCamera:
         return field[:lay.n_modes]
 
     def grab(self) -> np.ndarray:
-        intensity = np.abs(self.macropixel_field() @ self.T + self.bias) ** 2 * self._scale
+        if self.light:
+            intensity = np.abs(self.macropixel_field() @ self.T + self.bias) ** 2 * self._scale
+        else:
+            intensity = np.zeros(self.height * self.width)
         if self._noise:
             intensity = intensity + self._rng.normal(scale=self._noise, size=intensity.shape)
         top = 2 ** self.bit_depth - 1

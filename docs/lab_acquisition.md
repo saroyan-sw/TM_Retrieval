@@ -36,15 +36,34 @@ pipeline only; it says nothing about the optics. `--hardware` and
 
 ## Output
 
+Stages run in this order (dark and repeats only if the protocol has
+`dark` / `repeats` sections; `random_phase_64` has both):
+
+1. `dark`: the operator is prompted to **block** the laser; 50 frames are
+   grabbed while the SLM shows one fixed check probe. Then the operator is
+   prompted to **unblock**, and the same probe is grabbed again. The run stops
+   unless the lit frame mean exceeds the dark mean by at least
+   `max(min_signal_counts, lit/2)`. This catches a laser that was never
+   blocked or never unblocked.
+2. `repeat_start`: 5 fixed probes, cycled 20 times (measurement noise).
+3. `train`, `test`: random probes.
+4. `repeat_end`: the same 5 probes again (drift over the run).
+
 A fresh directory (existing non-empty outputs are refused) containing:
 
 | File | Content |
 |---|---|
+| `dark.npz` | `frames` raw counts, `check_levels`, `slm_temperature_c`, `timestamp_unix` |
+| `repeat_start.npz`, `repeat_end.npz` | as below, plus `probe_index` (n,) naming the fixed probe shown |
 | `train.npz`, `test.npz` | `levels` (n, modes) uint8, `frames` (n, 96, 96) raw counts, `slm_temperature_c`, `timestamp_unix` |
-| `metadata.json` | hardware + protocol configs, device reports, macropixel layout, per-split status, completed count, saturation fraction, SLM temperature range |
+| `metadata.json` | hardware + protocol configs, device reports, macropixel layout, stage order, per-stage status, completed count, frame mean/max, saturation fraction, SLM temperature range; dark mean and noise, light-check result; repeat noise (per-pixel std over repeats); `drift` (start-vs-end correlation of each fixed probe's mean frame) |
 
-An interrupted (Ctrl+C) or failed split is saved with the frames completed
-so far and status `interrupted` / `failed`. Later splits are not started.
+Frames are always stored raw (8-bit counts with the current config), so the
+readout below can be chosen after capture.
+
+An interrupted (Ctrl+C) or failed stage is saved with the frames completed
+so far and status `interrupted` / `failed`. Later stages are not started.
+`load_capture(path, "dark")` returns `fields=None`.
 
 ## Readout (chosen after capture)
 

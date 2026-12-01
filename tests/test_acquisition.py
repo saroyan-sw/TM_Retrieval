@@ -213,5 +213,89 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(part["levels"].shape[0], 5)
 
 
+FULL_PROTOCOL = dict(
+    PROTOCOL,
+    dark={"n_frames": 6, "min_signal_counts": 3.0},
+    repeats={"n_probes": 3, "n_cycles": 4, "seed": 7, "at": ["start", "end"]},
+)
+
+
+class DarkAndRepeatTests(unittest.TestCase):
+    def _devices(self, read_noise=0.0):
+        hw = CaptureTests._hardware(self)
+        layout = layout_for(hw, FULL_PROTOCOL)
+        slm, camera = open_devices(hw, layout, simulate=True)
+        camera._noise = read_noise
+        return hw, slm, camera
+
+    def test_stage_order_and_contents(self):
+        hw, slm, camera = self._devices(read_noise=1.0)
+        switched = []
+
+        def light_switch(on):
+            switched.append(on)
+            camera.light = on
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=light_switch), 0)
+            self.assertEqual(switched, [False, True])
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["stage_order"],
+                             ["dark", "repeat_start", "train", "test", "repeat_end"])
+            self.assertTrue(all(s["status"] == "complete" for s in meta["splits"].values()))
+            self.assertTrue(meta["splits"]["dark"]["light_check"]["passed"])
+            # Stored frames + 2 warm-ups per stage + 2 light-check writes.
+            self.assertEqual(slm.frames_written, (6 + 12 + 40 + 10 + 12) + 5 * 2 + 2)
+
+            dark = load_capture(out, "dark", ReadoutSpec(channel="all"))
+            self.assertIsNone(dark["fields"])
+            self.assertEqual(dark["frames"].shape, (6, 6, 8))
+            self.assertLess(dark["frames"].mean(), 2)
+
+            start = load_capture(out, "repeat_start", ReadoutSpec(channel="all"))
+            np.testing.assert_array_equal(start["probe_index"], np.tile(np.arange(3), 4))
+            probes = random_levels(3, 16, 255, 7)
+            np.testing.assert_array_equal(start["levels"], probes[start["probe_index"]])
+            noise = meta["splits"]["repeat_start"]["noise"]
+            self.assertGreater(noise["pixel_std_counts_median"], 0.3)
+            self.assertLess(noise["pixel_std_counts_median"], 2.0)
+            # A stable simulated setup shows no drift between start and end repeats.
+            self.assertGreater(meta["drift"]["min_correlation"], 0.95)
+
+    def test_light_check_catches_unblocked_laser(self):
+        hw, slm, camera = self._devices()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            # Operator never blocks the laser: dark frames are as bright as probes.
+            with self.assertRaises(RuntimeError):
+                run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                            light_switch=lambda on: None)
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["splits"]["dark"]["status"], "failed")
+            self.assertIn("Light check failed", meta["splits"]["dark"]["error"])
+            self.assertNotIn("train", meta["splits"])
+
+    def test_light_check_catches_laser_left_blocked(self):
+        hw, slm, camera = self._devices()
+
+        def forgot_to_unblock(on):
+            camera.light = False
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError):
+                run_capture(hw, FULL_PROTOCOL, Path(tmp) / "cap", slm, camera,
+                            progress=False, light_switch=forgot_to_unblock)
+
+    def test_dark_frames_need_light_switch(self):
+        hw, slm, camera = self._devices()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            with self.assertRaises(ValueError):
+                run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False)
+            self.assertFalse(out.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -114,7 +114,19 @@ def acquire_command(args) -> int:
             return 0
         sources = {"hardware": args.hardware, "protocol": args.protocol,
                    "simulated": args.simulate}
-        code = run_capture(hardware, protocol, args.output, slm, camera, sources=sources)
+
+        def light_switch(on: bool) -> None:
+            if args.simulate:
+                camera.light = on
+                print("Simulated laser " + ("unblocked" if on else "blocked"), flush=True)
+            elif on:
+                input("Dark frames done. UNBLOCK the laser, then press Enter... ")
+            else:
+                input("Dark frames next. BLOCK the laser beam (leave camera, crop and "
+                      "shutter unchanged), then press Enter... ")
+
+        code = run_capture(hardware, protocol, args.output, slm, camera, sources=sources,
+                           light_switch=light_switch)
         print(f"Capture written to {args.output}")
         return code
     finally:
