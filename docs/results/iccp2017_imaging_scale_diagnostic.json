@@ -1,0 +1,37 @@
+{
+  "test_pattern_id": 0,
+  "detector_rows": 36044,
+  "mean_matrix_entry_power": 0.006866873512947299,
+  "normalization_gradient_multiplier": 21207.130281114012,
+  "diagnostic": true,
+  "variants": [
+    {
+      "label": "raw_original",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "nmse": 1.0899037286633757,
+      "sign_accuracy": 0.54875,
+      "measurement_residual": 1.0056202992947332,
+      "relative_update_from_initializer": 0.669005234488852,
+      "loss_ratio": 0.009257543726209731,
+      "seconds": 33.84948360000271
+    },
+    {
+      "label": "unit_entry_power_original",
+      "status": "failed",
+      "reason": "Nonfinite gradient at iteration 6",
+      "seconds": 0.4068535999394953
+    },
+    {
+      "label": "unit_entry_power_adaptive",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "nmse": 1.552199973552226,
+      "sign_accuracy": 0.74,
+      "measurement_residual": 0.34626525995511404,
+      "relative_update_from_initializer": 1.2943813923568883,
+      "loss_ratio": 0.0004257527934190254,
+      "seconds": 48.745648599928245
+    }
+  ]
+}
