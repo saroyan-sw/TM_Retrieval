@@ -13,7 +13,7 @@ from tmbench.acquisition import (
     load_capture, random_levels, run_capture,
 )
 from tmbench.acquisition.camera import frame_from_bytes, validate_camera_settings
-from tmbench.acquisition.capture import layout_for, open_devices
+from tmbench.acquisition.capture import layout_for, open_devices, resume_capture
 from tmbench.acquisition.readout import polarization_channel
 
 REPO = Path(__file__).resolve().parents[1]
@@ -262,7 +262,7 @@ class DarkAndRepeatTests(unittest.TestCase):
             self.assertGreater(noise["pixel_std_counts_median"], 0.3)
             self.assertLess(noise["pixel_std_counts_median"], 2.0)
             # A stable simulated setup shows no drift between start and end repeats.
-            self.assertGreater(meta["drift"]["min_correlation"], 0.95)
+            self.assertGreater(meta["drift"]["repeat_end"]["min_correlation"], 0.95)
 
     def test_light_check_catches_unblocked_laser(self):
         hw, slm, camera = self._devices()
@@ -311,6 +311,99 @@ class DarkAndRepeatTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False)
             self.assertFalse(out.exists())
+
+
+class HardCrash(BaseException):
+    """Stands in for a process kill or power loss: nothing after it runs."""
+
+
+class ResumeTests(unittest.TestCase):
+    def _setup(self, protocol):
+        hw = CaptureTests._hardware(self)
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+
+        def light_switch(on):
+            camera.light = on
+
+        return hw, slm, camera, light_switch
+
+    def _crash_at(self, camera, n_grabs, exc=HardCrash):
+        grab, calls = camera.grab, [0]
+
+        def crashing():
+            calls[0] += 1
+            if calls[0] == n_grabs:
+                raise exc
+            return grab()
+
+        camera.grab = crashing
+        return grab
+
+    def test_hard_crash_keeps_last_checkpoint(self):
+        protocol = json.loads(json.dumps(PROTOCOL))
+        protocol["capture"]["checkpoint_every"] = 10
+        hw, slm, camera, _ = self._setup(protocol)
+        self._crash_at(camera, 2 + 24)  # warm-up, then 23 stored train frames
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            out = Path(tmp) / "cap"
+            with self.assertRaises(HardCrash):
+                run_capture(hw, protocol, out, slm, camera, progress=False)
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            report = meta["splits"]["train"]
+            self.assertEqual(report["status"], "running")  # the process never got to say
+            self.assertEqual(report["n_completed"], 20)
+            part = load_capture(out, "train", ReadoutSpec(channel="all"))
+            self.assertEqual(part["frames"].shape[0], 20)
+            self.assertTrue((part["session"] == 0).all())
+
+    def test_resume_matches_uninterrupted_run(self):
+        hw, slm, camera, light = self._setup(FULL_PROTOCOL)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            ref = Path(tmp) / "ref"
+            run_capture(hw, FULL_PROTOCOL, ref, slm, camera, progress=False, light_switch=light)
+
+            hw, slm, camera, light = self._setup(FULL_PROTOCOL)
+            # dark 2+6, light check 2, repeat_start 2+12, train warm-up 2, then 7 frames.
+            self._crash_at(camera, 8 + 2 + 14 + 2 + 8, KeyboardInterrupt)
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=light), 130)
+            with self.assertRaises(FileExistsError):
+                run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                            light_switch=light)
+
+            # Next day: new process, new devices, same simulated optics.
+            hw, slm, camera, light = self._setup(FULL_PROTOCOL)
+            self.assertEqual(resume_capture(out, slm, camera, progress=False,
+                                            light_switch=light), 0)
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["stage_order"],
+                             ["dark", "repeat_start", "train",
+                              "dark_s1", "repeat_s1", "train", "test", "repeat_end"])
+            self.assertEqual(len(meta["sessions"]), 2)
+            self.assertEqual(meta["splits"]["train"]["resumed"][0]["from_frame"], 7)
+            self.assertTrue(all(r["status"] == "complete" for r in meta["splits"].values()))
+            self.assertEqual(set(meta["drift"]), {"repeat_s1", "repeat_end"})
+            self.assertGreater(meta["drift"]["repeat_s1"]["min_correlation"], 0.95)
+
+            train = load_capture(out, "train", ReadoutSpec(channel="all"))
+            expected = load_capture(ref, "train", ReadoutSpec(channel="all"))
+            np.testing.assert_array_equal(train["levels"], expected["levels"])
+            np.testing.assert_array_equal(train["frames"], expected["frames"])
+            np.testing.assert_array_equal(train["session"], [0] * 7 + [1] * 33)
+            with self.assertRaises(ValueError):
+                resume_capture(out, slm, camera, progress=False, light_switch=light)
+
+    def test_resume_refuses_other_camera_settings(self):
+        hw, slm, camera, light = self._setup(PROTOCOL)
+        self._crash_at(camera, 2 + 4, KeyboardInterrupt)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            out = Path(tmp) / "cap"
+            run_capture(hw, PROTOCOL, out, slm, camera, progress=False)
+            hw["camera"].update(image_size_x=10)
+            slm, camera = open_devices(hw, layout_for(hw, PROTOCOL), simulate=True)
+            with self.assertRaisesRegex(ValueError, "same camera settings"):
+                resume_capture(out, slm, camera, progress=False)
 
 
 if __name__ == "__main__":

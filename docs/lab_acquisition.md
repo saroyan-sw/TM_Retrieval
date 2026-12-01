@@ -27,6 +27,7 @@ with `--system-site-packages` so `alkusb3` is visible):
 ```powershell
 .\.venv\Scripts\python.exe -m tmbench acquire-check --level 0
 .\.venv\Scripts\python.exe -m tmbench acquire --output runs/lab_random_phase_64_001
+.\.venv\Scripts\python.exe -m tmbench acquire --resume runs/lab_random_phase_64_001
 ```
 
 `--shutter N` overrides the camera shutter. `--simulate` runs the same code
@@ -49,21 +50,54 @@ Stages run in this order (dark and repeats only if the protocol has
 3. `train`, `test`: random probes.
 4. `repeat_end`: the same 5 probes again (drift over the run).
 
-A fresh directory (existing non-empty outputs are refused) containing:
+A fresh directory (existing non-empty outputs are refused) containing
+`metadata.json` and one subdirectory per stage with `.npy` arrays:
 
-| File | Content |
+| Stage directory | Arrays |
 |---|---|
-| `dark.npz` | `frames` raw counts, `check_levels`, `slm_temperature_c`, `timestamp_unix` |
-| `repeat_start.npz`, `repeat_end.npz` | as below, plus `probe_index` (n,) naming the fixed probe shown |
-| `train.npz`, `test.npz` | `levels` (n, modes) uint8, `frames` (n, 96, 96) raw counts, `slm_temperature_c`, `timestamp_unix` |
-| `metadata.json` | hardware + protocol configs, device reports, macropixel layout, stage order, per-stage status, completed count, frame mean/max, saturation fraction, SLM temperature range; dark mean and noise, light-check result; repeat noise (per-pixel std over repeats); `drift` (start-vs-end correlation of each fixed probe's mean frame) |
+| all stages | `frames` (n, 96, 96) raw counts, `slm_temperature_c`, `timestamp_unix`, `session` (which session took each frame) |
+| `train/`, `test/` | plus `levels` (n, modes) uint8 |
+| `repeat_*/` | plus `levels` and `probe_index` (n,) naming the fixed probe shown |
+| `dark*/` | plus `check_levels` (the probe shown during the dark frames) |
 
-Frames are always stored raw (8-bit counts with the current config), so the
-readout below can be chosen after capture.
+`metadata.json` holds the hardware and protocol configs, device reports,
+macropixel layout, sessions, the order stages actually ran in, and a report
+per stage: status, `n_completed`, frame mean/max, saturation fraction, SLM
+temperature range; dark mean and noise and the light-check result; repeat
+noise (per-pixel std over repeats). `drift` compares every later repeat stage
+with `repeat_start` (correlation of each fixed probe's mean frame).
 
-An interrupted (Ctrl+C) or failed stage is saved with the frames completed
-so far and status `interrupted` / `failed`. Later stages are not started.
+Arrays are preallocated for the whole stage and written frame by frame. Only
+the first `n_completed` rows are valid, so read captures with `load_capture`,
+which truncates them. Frames are always stored raw (8-bit counts with the
+current config), so the readout below can be chosen after capture.
 `load_capture(path, "dark")` returns `fields=None`.
+
+## Interruptions and resuming
+
+- **Ctrl+C or an error:** the stage is marked `interrupted` / `failed` with
+  every frame taken so far. Later stages are not started.
+- **Hard crash** (process killed, power loss): progress is checkpointed every
+  `capture.checkpoint_every` (50) frames, so at most that many frames are lost.
+  The stage stays `running` in the metadata.
+- **Resume** with `acquire --resume <dir>`, later the same day or on another
+  day. It uses the stored hardware and protocol (no `--shutter`), and refuses a
+  camera that gives a different frame size or bit depth. Before continuing, it
+  takes new dark frames (`dark_s1`, prompting block/unblock again) and shows
+  the repeat probes again (`repeat_s1`). Then it continues the unfinished stage
+  from its last saved frame and runs the remaining stages. The probes are
+  regenerated from the same seeds, so the sequence is the same as an
+  uninterrupted run.
+- **Before merging sessions, check `drift.repeat_s1`.** The transmission
+  matrix can change overnight (temperature, mechanics). If the correlation is
+  well below the within-session `drift.repeat_end`, fit the sessions
+  separately (split by `session`) or start a new run.
+
+## Probe sets are distinct
+
+Train, test, the repeat probes and the light-check probe must use different
+seeds, and no probe may appear in two of these sets. A protocol that breaks
+this is refused before anything is captured.
 
 ## Readout (chosen after capture)
 

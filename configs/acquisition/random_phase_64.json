@@ -9,7 +9,8 @@
     "bias_level": 128
   },
   "capture": {
-    "warmup_frames": 2
+    "warmup_frames": 2,
+    "checkpoint_every": 50
   },
   "dark": {
     "n_frames": 50,

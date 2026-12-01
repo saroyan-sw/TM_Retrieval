@@ -65,7 +65,11 @@ def main() -> int:
         command.add_argument("--simulate", action="store_true",
                              help="Use simulated devices (no hardware needed)")
     acquire.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
-    acquire.add_argument("--output", type=Path, required=True)
+    target = acquire.add_mutually_exclusive_group(required=True)
+    target.add_argument("--output", type=Path, help="Fresh directory for a new capture")
+    target.add_argument("--resume", type=Path,
+                        help="Continue an unfinished capture in this directory, with its stored "
+                             "hardware and protocol configs")
     acquire_check.add_argument("--level", type=int, default=0, help="Uniform SLM level 0-255")
     acquire_check.add_argument("--output", type=Path, help="Optional .npz for the grabbed frame")
     args = parser.parse_args()
@@ -92,19 +96,33 @@ def main() -> int:
 def acquire_command(args) -> int:
     """Run ``acquire`` or ``acquire-check``; devices are always closed afterwards."""
     from tmbench.acquisition.capture import (
-        check_setup, layout_for, open_devices, read_json, run_capture,
+        check_setup, layout_for, open_devices, read_json, resume_capture, run_capture,
+        unfinished_stages,
     )
 
-    hardware = read_json(args.hardware)
-    if args.shutter is not None:
-        hardware["camera"]["shutter"] = args.shutter
-    if args.command == "acquire":
-        protocol = read_json(args.protocol)
-        if args.output.exists() and any(args.output.iterdir()):
-            print(f"Output {args.output} already exists; choose a fresh directory")
+    resume = getattr(args, "resume", None)
+    if resume is not None:
+        if args.shutter is not None:
+            print("--shutter cannot change when resuming; the stored camera settings are used")
             return 2
+        stored = read_json(resume / "metadata.json")
+        if not unfinished_stages(resume):
+            print(f"Capture in {resume} is already complete; nothing to resume")
+            return 0
+        hardware, protocol = stored["hardware"], stored["protocol"]
+        print(f"Resuming {resume} with its stored hardware and protocol configs")
     else:
-        protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+        hardware = read_json(args.hardware)
+        if args.shutter is not None:
+            hardware["camera"]["shutter"] = args.shutter
+        if args.command == "acquire":
+            protocol = read_json(args.protocol)
+            if args.output.exists() and any(args.output.iterdir()):
+                print(f"Output {args.output} already exists; choose a fresh directory "
+                      f"or continue it with --resume")
+                return 2
+        else:
+            protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
     layout = layout_for(hardware, protocol)
     slm, camera = open_devices(hardware, layout, simulate=args.simulate)
     try:
@@ -112,8 +130,11 @@ def acquire_command(args) -> int:
             report = check_setup(slm, camera, level=args.level, output=args.output)
             print(json.dumps({k: v for k, v in report.items() if k != "devices"}, indent=2))
             return 0
-        sources = {"hardware": args.hardware, "protocol": args.protocol,
-                   "simulated": args.simulate}
+        if resume is not None:
+            sources = {"resumed": resume, "simulated": args.simulate}
+        else:
+            sources = {"hardware": args.hardware, "protocol": args.protocol,
+                       "simulated": args.simulate}
 
         def light_switch(on: bool) -> None:
             if args.simulate:
@@ -125,9 +146,19 @@ def acquire_command(args) -> int:
                 input("Dark frames next. BLOCK the laser beam (leave camera, crop and "
                       "shutter unchanged), then press Enter... ")
 
-        code = run_capture(hardware, protocol, args.output, slm, camera, sources=sources,
-                           light_switch=light_switch)
-        print(f"Capture written to {args.output}")
+        target = resume or args.output
+        hint = f"Continue later with: python -m tmbench acquire --resume {target}"
+        try:
+            if resume is not None:
+                code = resume_capture(resume, slm, camera, sources=sources,
+                                      light_switch=light_switch)
+            else:
+                code = run_capture(hardware, protocol, args.output, slm, camera,
+                                   sources=sources, light_switch=light_switch)
+        except Exception:
+            print(f"Capture stopped with an error (frames so far are saved). {hint}")
+            raise
+        print(f"Capture written to {target}" if code == 0 else f"Capture stopped. {hint}")
         return code
     finally:
         camera.close()
