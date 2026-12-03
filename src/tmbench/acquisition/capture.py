@@ -224,8 +224,12 @@ def _repeat_stage(protocol: dict, layout: MacropixelLayout, name: str) -> dict:
     pattern, repeats = protocol["pattern"], protocol["repeats"]
     probes = random_levels(repeats["n_probes"], pattern["n_modes"], pattern["max_level"],
                            repeats["seed"])
-    # Cycle through the probes so repeats of one probe are spread over the stage.
-    index = np.tile(np.arange(repeats["n_probes"]), repeats["n_cycles"])
+    # Each cycle shows every probe once, so repeats are spread over the stage.
+    # The order inside a cycle is shuffled (seeded): with a fixed 0,1,2,... order
+    # a camera lagging one probe behind would look exactly like a correct one.
+    order_rng = np.random.default_rng([repeats["seed"], 1])
+    index = np.concatenate([order_rng.permutation(repeats["n_probes"])
+                            for _ in range(repeats["n_cycles"])])
     levels = probes[index]
     return {"name": name, "kind": "repeat", "n": len(index), "levels": levels,
             "render": lambda k: layout.render(levels[k]),

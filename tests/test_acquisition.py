@@ -255,7 +255,10 @@ class DarkAndRepeatTests(unittest.TestCase):
             self.assertLess(dark["frames"].mean(), 2)
 
             start = load_capture(out, "repeat_start", ReadoutSpec(channel="all"))
-            np.testing.assert_array_equal(start["probe_index"], np.tile(np.arange(3), 4))
+            # Every cycle of 3 shows each probe once, in a shuffled order.
+            cycles = start["probe_index"].reshape(4, 3)
+            self.assertTrue(all(sorted(c) == [0, 1, 2] for c in cycles))
+            self.assertFalse((cycles == cycles[0]).all())
             probes = random_levels(3, 16, 255, 7)
             np.testing.assert_array_equal(start["levels"], probes[start["probe_index"]])
             noise = meta["splits"]["repeat_start"]["noise"]
