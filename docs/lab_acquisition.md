@@ -35,6 +35,28 @@ on software stand-ins (`simulate.py`) without hardware. Use it to check the
 pipeline only; it says nothing about the optics. `--hardware` and
 `--protocol` select other configs.
 
+## Experiment procedure
+
+0. **Prepare the setup.** Switch on the laser and the SLM at least 30 minutes
+   before capturing, so their output and temperature settle. Check that the
+   laser wavelength matches the SLM LUT in the hardware config
+   (`slm6914_at532.lut`, 532 nm); with another wavelength the phase levels are
+   wrong.
+1. **Device check:** `acquire-check --level 0 --output runs/check_001.npz`.
+   The devices open, a frame comes back, and the SLM temperature is read.
+2. **Smoke test:** `acquire --protocol configs/acquisition/smoke_test_64.json
+   --output runs/smoke_001` (about 165 frames). Use it to set the shutter on
+   real probe frames (`acquire-check` shows a flat SLM frame, which is not
+   representative), to measure the time per frame, and to check the prompts,
+   light check and saving. In `metadata.json`, look for: every stage
+   `complete`, `light_check.passed`, `train.saturated_fraction` near 0,
+   `train.frame_max` around 180-230, `drift.repeat_end.min_correlation`
+   above about 0.95. Repeat with `--shutter N` and a new folder if needed.
+3. **Full run:** `acquire --shutter N --output runs/lab_random_phase_64_001`.
+   Press Enter at the two block/unblock prompts; the rest runs by itself.
+4. **Fit** with an amplitude readout over all pixels and check predictions on
+   the test probes.
+
 ## Output
 
 Stages run in this order (dark and repeats only if the protocol has
