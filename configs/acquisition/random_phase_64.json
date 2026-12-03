@@ -1,0 +1,30 @@
+{
+  "protocol_id": "random_phase_64",
+  "notes": "Matches the last tm_retrieval_edvard.ipynb calibration: 64 macropixels (8x8 grid of 128 px), 5 px gaps, levels in [0, 255), 2000 train and 300 test probes. Seeds feed numpy default_rng, so probe sequences differ from the legacy np.random.seed draws. Dark frames (laser blocked, operator prompted, SLM showing the light-check probe) measure camera offset and read noise; 5 fixed probes shown 20 times at the start and end measure noise and drift. Before running (step 0): switch on the laser and SLM at least 30 minutes ahead, and check the laser wavelength matches the SLM LUT (slm6914_at532.lut, 532 nm).",
+  "pattern": {
+    "n_modes": 64,
+    "max_level": 255,
+    "gap_pixels": 5,
+    "segment_factor": 1.0,
+    "bias_level": 128
+  },
+  "capture": {
+    "warmup_frames": 2,
+    "checkpoint_every": 50
+  },
+  "dark": {
+    "n_frames": 50,
+    "min_signal_counts": 3.0,
+    "check_seed": 0
+  },
+  "repeats": {
+    "n_probes": 5,
+    "n_cycles": 20,
+    "seed": 7,
+    "at": ["start", "end"]
+  },
+  "splits": {
+    "train": {"n_patterns": 2000, "seed": 42},
+    "test": {"n_patterns": 300, "seed": 40}
+  }
+}

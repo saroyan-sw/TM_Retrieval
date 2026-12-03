@@ -20,3 +20,7 @@ dist/
 # Local environment variables
 .env
 .env.*
+
+# Vendor SDK binaries and headers (copied locally; not redistributable)
+/vendor/**/*.dll
+/vendor/**/*.h
