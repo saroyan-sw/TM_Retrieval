@@ -1,0 +1,12 @@
+{
+  "repair_phase_calibration_final": {
+    "GS": 0.46938711792038296,
+    "prVAMP": 0.4688584251305107,
+    "independent": 0.552123423159368
+  },
+  "repair_amplitude_calibration_batched": {
+    "GS": 0.4276981507045126,
+    "prVAMP": 0.37041331536385547,
+    "independent": 0.5115374774354507
+  }
+}

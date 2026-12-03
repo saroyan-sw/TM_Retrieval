@@ -15,6 +15,7 @@ class WFConfig:
     mu_max: float = 0.2
     ramp_tau: float = 330.0
     gradient_tolerance: float = 1e-8
+    normalize_operator: bool = False
 
     def __post_init__(self):
         if self.policy not in ('original', 'adaptive'):
@@ -88,6 +89,33 @@ class WirtingerFlow:
         loss, residual = self._loss_residual(field, intensities)
         return loss, self._gradient(field, residual)
 
+    def real_probe_anchor(self, intensities, *, iterations=50, seed=0):
+        """Rank-two spectral anchor for complex signals sensed by real probes.
+
+        Re(x x.H) has rank two. A single real leading eigenvector discards
+        the imaginary component; fit a PSD 2x2 coefficient matrix in the
+        estimated subspace using training intensities only.
+        """
+        if np.iscomplexobj(self.X):
+            raise ValueError('This initializer requires real probes')
+        if type(iterations) is not int or iterations < 1:
+            raise ValueError('iterations must be positive')
+        values, _ = self._intensities(intensities)
+        rank = min(2,self.N)
+        basis, _ = np.linalg.qr(np.random.default_rng(seed).normal(size=(self.N,rank)))
+        for _ in range(iterations):
+            basis, _ = np.linalg.qr(self.adjoint @ (values[:,None]*(self.X@basis)))
+        field = self.X@basis
+        if rank == 1:
+            coefficient = max(float(np.dot(field[:,0]**2,values)/np.sum(field[:,0]**4)),0.)
+            return basis[:,0]*np.sqrt(coefficient)
+        regressors = np.column_stack((field[:,0]**2,2*field[:,0]*field[:,1],field[:,1]**2))
+        coefficients = np.linalg.lstsq(regressors,values,rcond=None)[0]
+        eigenvalues, eigenvectors = np.linalg.eigh(np.array([
+            [coefficients[0],coefficients[1]],[coefficients[1],coefficients[2]]]))
+        factors = basis @ (eigenvectors*np.sqrt(np.maximum(eigenvalues,0)))
+        return factors[:,1]+1j*factors[:,0]
+
     def _loss_residual(self, field, intensities):
         residual = np.abs(field)**2 - intensities
         loss = float(residual @ residual / (2 * self.P))
@@ -113,7 +141,12 @@ class WirtingerFlow:
         history = []
         status = 'max_iter_reached'
         adaptive = config.policy == 'adaptive'
-        step_cap = config.mu_max / norm_squared
+        # Equivalent units X -> c X, I -> |c|^2 I multiply the gradient
+        # by |c|^4. Compensate explicitly; preserve the historical schedule
+        # when normalization is disabled for the paper's Gaussian protocol.
+        operator_power = self.probe_energy / (self.P * self.N)
+        step_scale = operator_power**2 if config.normalize_operator else 1.
+        step_cap = config.mu_max / (norm_squared * step_scale)
         step = step_cap
         for iteration in range(1, config.max_iter + 1):
             gradient = self._gradient(field, residual)
@@ -129,7 +162,7 @@ class WirtingerFlow:
                 step = min(2 * step, step_cap)
             else:
                 mu = min(-np.expm1(-iteration / config.ramp_tau), config.mu_max)
-                step = mu / norm_squared
+                step = mu / (norm_squared * step_scale)
 
             for backtracks in range(21 if adaptive else 1):
                 with np.errstate(over='ignore', invalid='ignore'):

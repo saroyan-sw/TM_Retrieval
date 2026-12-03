@@ -1,0 +1,6 @@
+{
+  "seed": 20261124,
+  "policy": "adaptive",
+  "max_iter": 500,
+  "normalize_operator": true
+}

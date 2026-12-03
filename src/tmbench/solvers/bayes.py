@@ -64,6 +64,21 @@ def ratio_complement(k, ratio):
     return np.where(k > 1e6, inv/2+inv**2/8+inv**3/8, 1-ratio)
 
 
+def output_messages(p, V, y, noise):
+    """Rician score and derivative without subtracting nearly equal moments.
+
+    Algebraically (E[z]-p)/V and (Var[z]/V-1)/V. Direct evaluation
+    loses precision when V is tiny relative to the noise variance.
+    """
+    total=V+noise
+    radius=abs(p)
+    k=2*y*radius/total
+    ratio=bessel_ratio(k)
+    direction=np.divide(p,radius,out=np.zeros_like(p),where=radius>0)
+    angular=ratio_complement(k,ratio)*(1+ratio)
+    return (y*ratio*direction-p)/total, -1/total+y**2*angular/total**2
+
+
 def initialize(design, y, noise, prior, config, seed, initial=None):
     y = np.asarray(y, dtype=float)
     if y.shape != (design.P,) or not np.isfinite(y).all() or np.any(y < 0) or not np.any(y > 0):
@@ -109,9 +124,13 @@ def prgamp(design, y, noise, prior, config, seed, *, stop=None):
         old, old_c, old_s, old_ts = a.copy(), c.copy(), s.copy(), ts.copy()
         V = np.maximum(design.power @ c, 1e-12 * noise)
         p = design.forward(a) - V * s
-        z, vz = channel(p, V, y, noise)
-        s = (1-damping)*old_s + damping*(z-p)/V
-        ts = (1-damping)*old_ts + damping*(1-vz/V)/V
+        if config.get('stable_output_messages',False):
+            score,derivative=output_messages(p,V,y,noise)
+        else:
+            z,vz=channel(p,V,y,noise)
+            score,derivative=(z-p)/V,(vz/V-1)/V
+        s = (1-damping)*old_s + damping*score
+        ts = (1-damping)*old_ts - damping*derivative
         precision = design.power.T @ ts
         stabilized = np.count_nonzero(precision < floor)
         vr = 1 / np.maximum(precision, floor)
@@ -263,12 +282,27 @@ def prsamp(design, y, noise, prior, config, seed, initial=None, *, stop=None):
     history, status = [], 'max_iter_reached'
     damping = config.get('damping', .1)
     floor = 1e-12/prior
+    variance_policy = config.get('negative_variance_policy', 'precision_floor')
+    if variance_policy not in ('precision_floor', 'reference_substitution'):
+        raise ValueError('Unknown negative-variance policy')
+    # IPOL calibration/cgamp.c substitutes 0.1*vnf AFTER variance damping.
+    # The supplied fixture uses vnf=.5 with prior=.1. Scale that ratio to
+    # the declared prior rather than importing fixed units from the fixture.
+    replacement_variance = positive_scalar(config.get('replacement_variance', .5*prior),
+                                           'replacement_variance')
+    keep_best = config.get('keep_best', False)
+    best_a, best_c = a.copy(), c.copy()
+    best_residual = float(np.linalg.norm(abs(design.forward(a))-y)/np.linalg.norm(y))
+    best_iteration = 0
     for iteration in range(1, config['max_iter']+1):
         old, old_c = a.copy(), c.copy()
         V = np.maximum(design.power@c, 1e-12*noise)
         omega = design.forward(a)-V*g
-        z, vz = channel(omega, V, y, noise)
-        g, dg = (z-omega)/V, (vz/V-1)/V
+        if config.get('stable_output_messages',False):
+            g,dg=output_messages(omega,V,y,noise)
+        else:
+            z,vz=channel(omega,V,y,noise)
+            g,dg=(z-omega)/V,(vz/V-1)/V
         g_start = g.copy()
         stabilized = 0
         order = rng.permutation(design.N)
@@ -279,11 +313,17 @@ def prsamp(design, y, noise, prior, config, seed, initial=None, *, stop=None):
                 break
             column, power = design.X[:, i], design.power[:, i]
             precision = -float(power@dg)
-            stabilized += int(precision < floor)
-            target_sigma = 1/max(precision, floor)
+            if variance_policy == 'reference_substitution':
+                target_sigma = 1/precision if precision != 0 else replacement_variance
+            else:
+                stabilized += int(precision < floor)
+                target_sigma = 1/max(precision, floor)
             # Reference C uses undamped first sweep; subsequent s/r are damped.
             weight = 1. if iteration == 1 else damping
             sigma[i] = (1-weight)*sigma[i]+weight*target_sigma
+            if variance_policy == 'reference_substitution' and (sigma[i] <= 0 or not np.isfinite(sigma[i])):
+                sigma[i] = replacement_variance
+                stabilized += 1
             target_r = a[i]+sigma[i]*np.vdot(column, g)
             r[i] = (1-weight)*r[i]+weight*target_r
             next_a = prior/(prior+sigma[i])*r[i]
@@ -296,19 +336,41 @@ def prsamp(design, y, noise, prior, config, seed, initial=None, *, stop=None):
             omega += column*(next_a-a[i])-(next_V-V)*g_start
             V = next_V
             a[i], c[i] = next_a, next_c
-            z, vz = channel(omega, V, y, noise)
-            g, dg = (z-omega)/V, (vz/V-1)/V
+            if config.get('stable_output_messages',False):
+                g,dg=output_messages(omega,V,y,noise)
+            else:
+                z,vz=channel(omega,V,y,noise)
+                g,dg=(z-omega)/V,(vz/V-1)/V
             completed += 1
-        entry = history_entry(design, a, old, y, iteration, stabilized)
+        try:
+            entry = history_entry(design, a, old, y, iteration, stabilized)
+        except FloatingPointError:
+            if not keep_best:
+                raise
+            status = 'diverged_best_retained'
+            break
         entry['variance_relative_change'] = float(np.linalg.norm(c-old_c)/np.linalg.norm(old_c))
         # Store permutations themselves: transparent replay of every swept order.
         entry['coordinate_order'] = order[:completed].tolist()
         history.append(entry)
+        if keep_best:
+            residual = entry['relative_amplitude_residual']
+            if residual < best_residual:
+                best_a, best_c, best_residual, best_iteration = a.copy(), c.copy(), residual, iteration
+            elif residual > 1e6*max(best_residual,1e-8):
+                status = 'diverged_best_retained'
+                break
         if status == 'timed_out':
             break
         if (iteration >= config.get('min_iter', 1)
                 and max(entry['relative_change'], entry['variance_relative_change']) < config.get('tol', 1e-6)):
             status = 'converged'
             break
+    if keep_best:
+        a, c = best_a, best_c
+        if best_iteration != len(history) and status in ('max_iter_reached','converged'):
+            status = 'best_iterate_retained'
     return Result(a, c, design.forward(a), status, history, noise, prior,
-                  dict(sweep_seed=seed, initialization='prVBEM mean and variance' if initial is not None else 'seeded Gaussian'))
+                  dict(sweep_seed=seed, initialization='provided warm moments' if initial is not None else 'seeded Gaussian',
+                       best_iteration=best_iteration if keep_best else None,
+                       selection='training_amplitude_residual' if keep_best else 'last_iterate'))

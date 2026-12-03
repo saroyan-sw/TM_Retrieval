@@ -1,0 +1,151 @@
+{
+  "protocol": {
+    "matrix": {
+      "kind": "author_released_control",
+      "path": "C:\\Users\\erik.saroyan\\Downloads\\TransmissionMatrices\\TransmissionMatrices\\Coherent_Data\\AmpSLM_64x64\\A_prVAMP.mat",
+      "sha256": "a81aa75cb76cdcc94df07df0139c1c54e91c971253d9c28605899e11cbb5a8ac"
+    },
+    "method": "gs_prvamp",
+    "iterations": 200,
+    "gs_iterations": 200,
+    "rows": 65536,
+    "modes": 4096,
+    "source_sha256": {
+      "src\\tmbench\\imaging.py": "10621fc2c535a179d3b7e1b25e36ba8416ab8a79d754650396be2855d58cd9d8",
+      "src\\tmbench\\solvers\\prvamp\\linear.py": "0aa5a35c9b577e1e55be41150651bf390dbbe3a994d8eb850f5f8a255b5a2a48",
+      "src\\tmbench\\solvers\\prvamp\\messages.py": "81a8deaed21d9d38a299fb0d791ed9f58fa38e5c68f6224033658380e81835b7",
+      "src\\tmbench\\solvers\\prvamp\\moments.py": "a775bb8110d4be9ad066994624039096bf953cdb1d7c96b956e13d008a091f8c",
+      "src\\tmbench\\solvers\\prvamp\\release.py": "30a47a66f1a9315416bc68abdd18ae34c0ed57a9d9c6fe5b7648d0470924e6b2",
+      "src\\tmbench\\solvers\\prvamp\\solver.py": "cae97749af7dc98450fc9aec5eb1be764d50cf1197647abf8eb8ccb8c8d8dea0",
+      "src\\tmbench\\solvers\\prvamp\\utils.py": "2f47cf8a254df6c16f1f9c0f3926867a8dd42b74648e94e2c0ec290322ce1314",
+      "src\\tmbench\\solvers\\prvamp\\__init__.py": "96c3746f1821f1ecb498dc1fcded6cfcca98ac3fdd76d0df51ae8034df348991",
+      "C:\\Users\\erik.saroyan\\Codes\\TM_Retrieval\\scripts\\run_release_imaging.py": "f4d965a66b6d218f7c9f3e6b3dbc88d24eb6ddb706f83e1d37aa0633220e27df"
+    },
+    "data_sha256": {
+      "XH_test.mat": "16add0b659cef331c5190fb003011917953cbd2e7567f20ec8b339e811c69161",
+      "YH_squared_test.mat": "db51c9c1c2f85c97443667601d1314c574407850f7161dfad807e5c19f4a9302"
+    },
+    "synthetic_control": false,
+    "row_cutoff": 0.4,
+    "reference": "Rice November 2017 demo; GAMPmatlab equations r633; NumPy implementation"
+  },
+  "preparation_seconds": 285.1207263999386,
+  "completed": 6,
+  "planned": 6,
+  "results": [
+    {
+      "test_pattern_id": 0,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.14942216126656652,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.6920219812131664,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 1.7897982865312059,
+      "relative_amplitude_residual": 0.15226621142995894,
+      "real_display_metrics": {
+        "phase_nmse": 1.5098127846477583,
+        "relative_amplitude_residual": 0.1602077095417935
+      },
+      "solve_wall_seconds": 121.30859660007991
+    },
+    {
+      "test_pattern_id": 1,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.11052465229412,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.3465434705830874,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.7163991026078532,
+      "relative_amplitude_residual": 0.11098052251156534,
+      "real_display_metrics": {
+        "phase_nmse": 0.614203912820479,
+        "relative_amplitude_residual": 0.11573439995158087
+      },
+      "solve_wall_seconds": 77.42899339995347
+    },
+    {
+      "test_pattern_id": 2,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.12904258565285132,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.275754354836148,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 1.3113320033966624,
+      "relative_amplitude_residual": 0.12968541081854087,
+      "real_display_metrics": {
+        "phase_nmse": 1.1983012011316658,
+        "relative_amplitude_residual": 0.13632845874362887
+      },
+      "solve_wall_seconds": 75.53057249996345
+    },
+    {
+      "test_pattern_id": 3,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.12466203485205887,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.31628615555591316,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.6037816351498307,
+      "relative_amplitude_residual": 0.12521691536180132,
+      "real_display_metrics": {
+        "phase_nmse": 0.5158795109004471,
+        "relative_amplitude_residual": 0.13105781747301543
+      },
+      "solve_wall_seconds": 75.5322236000793
+    },
+    {
+      "test_pattern_id": 4,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.1301552065025822,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.4593632515601616,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 1.471056045402851,
+      "relative_amplitude_residual": 0.13076342186963455,
+      "real_display_metrics": {
+        "phase_nmse": 1.239757262109589,
+        "relative_amplitude_residual": 0.13737467912707693
+      },
+      "solve_wall_seconds": 75.55976530001499
+    },
+    {
+      "test_pattern_id": 5,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.12170395522907372,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 0.7408263312281065,
+      "noise_retry_errors": [],
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 1.7748496117465244,
+      "relative_amplitude_residual": 0.12224715307649624,
+      "real_display_metrics": {
+        "phase_nmse": 1.5036762739721528,
+        "relative_amplitude_residual": 0.12818121735849297
+      },
+      "solve_wall_seconds": 75.51939370005857
+    }
+  ]
+}

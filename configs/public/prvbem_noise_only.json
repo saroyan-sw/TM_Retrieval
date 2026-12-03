@@ -1,0 +1,10 @@
+{
+  "seed": 20261124,
+  "noise_fraction": 0.01,
+  "max_iter": 50,
+  "min_iter": 10,
+  "tol": 1e-7,
+  "damping": 1.0,
+  "learn_noise": true,
+  "learn_prior": false
+}

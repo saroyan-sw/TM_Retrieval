@@ -1,0 +1,19 @@
+{
+  "seed": 20261127,
+  "solver_protocol": "corrected",
+  "timing_modes": [],
+  "timing_trials": 1,
+  "oversampling_modes": 256,
+  "oversampling_ratios": [12],
+  "noise_levels": [1],
+  "sweep_trials": 5,
+  "image_modes": 64,
+  "image_trials": 1,
+  "patterns_per_mode": 12,
+  "simulation_cpu_limit_seconds": 3600,
+  "rice_enabled": false,
+  "rice_methods": [],
+  "rice_matched_methods": [],
+  "assumed_training_noise_fraction": 0.01,
+  "iteration_overrides": {"phaselift": 1000, "phasemax": 1000}
+}

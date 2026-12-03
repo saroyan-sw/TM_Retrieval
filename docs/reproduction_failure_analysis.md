@@ -1,5 +1,123 @@
 # Reproduction failure analysis
 
+## Repair update — December 3, 2026
+
+Verified implementation and pipeline defects have been repaired. **The paper's
+complete experimental results are still not reproduced.** The earlier analysis
+below is retained as historical evidence; its statement that production code
+was unchanged applies to the original audit only.
+
+The new [validation report](results/reproduction_repair_validation.pdf) includes
+all algorithm checkpoints and image comparisons. Machine-readable evidence is
+in `results/repair_validation_final_summary.json`,
+`results/repair_measured_bayes_summary.json`, and
+`results/repair_matched_detector_comparison.json`. Runs record source hashes;
+later numerical safeguards and batching have additional regression tests.
+
+### Implemented repairs
+
+| Component | Change and verification |
+|---|---|
+| prVAMP | Separate `ReleasePrVAMP` implements the simultaneous GAMPmatlab `VampGlmEst2` equations with the release's damping locations, separate precision damping, sparse Gaussian prior, initialization precisions, and nonlinear-posterior output. The release's Amos Bessel-ratio approximation is explicit; exact Bessel moments remain a named alternative. Column-batched updates are tested against independent scalar fits. This is source-based verification, **not MATLAB executable parity**. |
+| prGAMP | Existing independently checked equations retained. Numerically explosive fits are reported as divergent, even before their coefficients overflow. Stable Rician score formulas avoid cancellation at very small incoming variances. Nonzero-mean amplitude probes remain an expected failure regime. |
+| prSAMP | Added the reference-style post-damping negative-variance substitution, explicitly scaled to the prior; corrected initialization transfers the VBEM mean with prior variance rather than its potentially overconfident mean-field variance. Best training-residual iterates, including the warm start, are retained and identified. Divergence is still reported. These safeguards improve amplitude cases but do **not** eliminate noiseless Gaussian instability. |
+| prVBEM / pilots | Corrected measured configurations hold the prior fixed while learning noise. Shared pilots transfer posterior coefficient second moments and reject collapsed means. Cached pilot policies and health are checked before reuse. Historical learning-both configurations remain available explicitly. |
+| GS | Existing baseline already initializes complex coefficients. A newly inspected release-helper issue was found: `GS.m` omits `1i` in `exp(2*pi*rand)`, trapping calibration with real probes in real estimates. Independent release-style calibration uses actual complex random phases. The literal option remains for audits. This does **not** establish that the published experiments used that defective initializer. |
+| WF | Optional operator-power compensation makes equivalent measurement units produce the same trajectory; adaptive measured fits use it by default. Original-paper policy remains explicit for comparisons. Unit-invariance and gradient tests cover the change. |
+| PhaseLift | Added backtracking, stationarity diagnostics and larger declared budgets. Fixed dense-backend extraction of complex coefficients from rank-two real-probe lifts. Historical 50-step settings remain separately reproducible. |
+| PhaseMax | Corrected Gaussian runs use an observation-derived anchor. Real probes use a rank-two spectral subspace, since one real eigenvector cannot represent a general complex target. Both anchor choices are recorded; they are explicit changes from the paper's stated random initialization. |
+| Imaging | Shared matrix preparation; explicit GS → prVAMP reference path; retained WF variants; real-input GS with three measurement-selected restarts. Targets are accepted only by the separate evaluation function. Calibration-only row filtering uses `<0.4`; incomplete full-camera tile collections are rejected. |
+| Metrics / pipeline | Retained phase-only NMSE and added conjugation-aware interpretation, recovery fractions over **all planned trials**, finite coverage, timeout/divergence counts and warm-start-return counts. Binary accuracy includes balanced accuracy and the majority-class reference. New run directories preserve old results. Plots use MATLAB/Fortran image reshape order. |
+
+The corrected campaign is `configs/benchmarks/iccp2017_corrected.json` and is now
+the `run_i12.py` default. It permits 14,400 CPU seconds per fit and uses up to
+1,000 local PhaseLift/PhaseMax iterations. This deliberately repairs the previous
+budget truncation; it **does not create a matched-runtime comparison with the
+paper's implementations**. The full campaign has not been rerun.
+
+### Completed validation and current algorithm verdicts
+
+The diagnostic campaign completed **200 fits**, with 183 finite returned
+estimates. It uses five trials at each 256-mode, 12N checkpoint and one 64-mode
+image trial per probe family, plus the training-energy variance arm. It is not
+the complete 50-trial sweep or the 1,024-mode image experiment. All 100 regression
+tests passed, including the optional convex-backend tests.
+
+| Algorithm | Gaussian noiseless NMSE | Signed probes, sigma=1 | Amplitude probes, sigma=1 |
+|---|---:|---:|---:|
+| prGAMP | 2.01e-4 | 1.20e-3 | 0/5 usable; divergent |
+| prVAMP | 2.00e-14 | 7.82e-4 | 3.41e-3 |
+| prSAMP | 7.02e-2; 3/5 divergent with best iterate retained | 7.84e-4; 2/5 return VBEM warm start | 3.43e-3 |
+| prVBEM | 1.43e-6 | 2.21e-3 | 2.17e-1 |
+| GS-50 | 6.90e-7 | 3.92e-3 | 3.47e-3 |
+| GS-100 | 1.83e-18 | 7.90e-4 | 3.48e-3 |
+| WF-50 | 1.07e-2 | 4.45e-1 | 0/5 finite |
+| WF-500 | 1.41e-15 | 1.49e-3 | 0/5 finite |
+| PhaseLift | 4.84e-9 | 2.60e-3 | 1.10e-2; iteration limit |
+| PhaseMax | 8.07e-13 | 1.35e-2; iteration limit | 3.97e-1; iteration limit |
+
+Entries are finite-trial medians. The two real-probe columns allow conjugation;
+the Gaussian column allows global phase only. Paper-style phase-only scores are
+also retained in the report and JSON. These five-trial checkpoints do not establish
+population rankings. Returning a VBEM warm start is not evidence of successful
+prSAMP sweeps.
+
+All 32 frozen phase detectors were rerun for the three shared-pilot Bayesian
+methods, using all 19,200 calibration pairs and the five separate test patterns.
+Pooled held-out amplitude residuals were **0.519 prGAMP**, **0.544 prVBEM** and
+**0.983 random-start prVAMP**. Thus fixing the pilot does not by itself repair
+measured prVAMP.
+
+The independent GS → prVAMP workflow was also run on 32 detectors at full phase
+and amplitude input resolution. Training-pattern rejection was calculated from
+those selected rows; this differs from the release's full-camera population.
+prVAMP improved the retained training residual on 8/32 phase rows and 21/32
+amplitude rows; otherwise GS was retained. On the **same detector IDs and test
+frames**, the resulting pooled residuals are:
+
+| Dataset | Independent workflow | Author GS | Author prVAMP |
+|---|---:|---:|---:|
+| Phase 40×40 | 0.5521 | 0.4694 | 0.4689 |
+| Amplitude 64×64 | 0.5115 | 0.4277 | 0.3704 |
+
+This is an independent amplitude **calibration sample**, not a complete
+65,536-row TM. It cannot support independent full-image amplitude reconstruction.
+
+All five phase images were checked on the author matrix with the source-based
+reference path. Their sign accuracies are approximately 89%, 92%, 80%, 79%, 76%;
+balanced accuracies are approximately 93%, 94%, 86%, 83%, 84%. With our old full
+prGAMP matrix and the real-input extension, sign accuracy improves from the old
+WF's roughly 54% to **91%, 88%, 81%, 68%, 59%**. The last three remain below their
+majority-class accuracy reference. Recognizable structure returns in the first
+images, but this does not reproduce the paper's image quality across all tests.
+
+### Remaining experimental work
+
+Remaining discrepancies are explicitly unresolved: prSAMP's noiseless Gaussian
+instability; noisy real-probe PhaseMax performance; amplitude prVBEM and
+finite-budget PhaseLift/WF-50 errors; measured calibration and image-quality gaps.
+The full independent amplitude TM, the full corrected simulation/timing campaign,
+and MATLAB executable parity have not been completed. No speedup or universal
+reproduction-success claim is supported by the repaired validation runs.
+
+Reproduction commands (set all three BLAS thread environment variables to 1
+for `run_i12.py`):
+
+```powershell
+.venv\Scripts\python.exe scripts/run_i12.py figures --config configs/benchmarks/iccp2017_corrected_validation.json --output runs/new_validation --workers 6
+.venv\Scripts\python.exe scripts/run_i12.py rice --config configs/benchmarks/iccp2017_corrected_phase.json --output runs/new_phase_comparison --workers 4
+.venv\Scripts\python.exe scripts/run_release_calibration.py --data <Rice-dataset-directory> --output runs/new_calibration --batch-size 8
+.venv\Scripts\python.exe scripts/run_release_imaging.py --data <Rice-dataset-directory> --matrix <A_prVAMP.mat> --output runs/new_images
+.venv\Scripts\python.exe scripts/build_repair_report.py
+```
+
+Reference sources: supplied Rice `Functions/GS.m`, `ConstructTM_prVAMP.m` and
+`ImagingDemo_prVAMP.m`; [GAMPmatlab fixed revision 633](https://svn.code.sf.net/p/gampmatlab/code/!svn/bc/633/trunk/code/VAMP/VampGlmEst2.m),
+[its phase likelihood](https://svn.code.sf.net/p/gampmatlab/code/!svn/bc/633/trunk/code/phase/ncCAwgnEstimOut.m),
+and the [published prSAMP code](https://www.ipol.im/pub/art/2017/178/).
+
+## Original audit
+
 Reviewed December 1, 2026 against the current Python implementation, the supplied ICCP 2017 paper, the November 2017 Rice MATLAB release, and archived local results.
 
 ## Findings

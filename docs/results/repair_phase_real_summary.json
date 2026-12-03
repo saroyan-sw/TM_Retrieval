@@ -1,0 +1,177 @@
+{
+  "protocol": {
+    "matrix": {
+      "kind": "independent_phase_tiles",
+      "path": "C:\\Users\\erik.saroyan\\Codes\\TM_Retrieval\\runs\\iccp2017_phase_full\\tiles",
+      "metadata_sha256": "e25f59c26005429c25eaf727bea501f6c63d26796b40a7439958565cf61c7168"
+    },
+    "method": "real_gs",
+    "iterations": 500,
+    "gs_iterations": 200,
+    "rows": 36044,
+    "modes": 1600,
+    "source_sha256": {
+      "src\\tmbench\\imaging.py": "10621fc2c535a179d3b7e1b25e36ba8416ab8a79d754650396be2855d58cd9d8",
+      "src\\tmbench\\solvers\\prvamp\\linear.py": "0aa5a35c9b577e1e55be41150651bf390dbbe3a994d8eb850f5f8a255b5a2a48",
+      "src\\tmbench\\solvers\\prvamp\\messages.py": "81a8deaed21d9d38a299fb0d791ed9f58fa38e5c68f6224033658380e81835b7",
+      "src\\tmbench\\solvers\\prvamp\\moments.py": "a775bb8110d4be9ad066994624039096bf953cdb1d7c96b956e13d008a091f8c",
+      "src\\tmbench\\solvers\\prvamp\\release.py": "30a47a66f1a9315416bc68abdd18ae34c0ed57a9d9c6fe5b7648d0470924e6b2",
+      "src\\tmbench\\solvers\\prvamp\\solver.py": "cae97749af7dc98450fc9aec5eb1be764d50cf1197647abf8eb8ccb8c8d8dea0",
+      "src\\tmbench\\solvers\\prvamp\\utils.py": "2f47cf8a254df6c16f1f9c0f3926867a8dd42b74648e94e2c0ec290322ce1314",
+      "src\\tmbench\\solvers\\prvamp\\__init__.py": "96c3746f1821f1ecb498dc1fcded6cfcca98ac3fdd76d0df51ae8034df348991",
+      "C:\\Users\\erik.saroyan\\Codes\\TM_Retrieval\\scripts\\run_release_imaging.py": "f4d965a66b6d218f7c9f3e6b3dbc88d24eb6ddb706f83e1d37aa0633220e27df"
+    },
+    "data_sha256": {
+      "XH_test.mat": "c31a96a71f2138ade2bfd8f4a3bd8329e6e0debdc1bce87673537aaeebc309e7",
+      "YH_squared_test.mat": "c01c133f992b21afe3496625543023796202187f26ccbf11f4a4fa9ac15d12b0"
+    },
+    "synthetic_control": false,
+    "row_cutoff": 0.4,
+    "reference": "Rice November 2017 demo; GAMPmatlab equations r633; NumPy implementation"
+  },
+  "preparation_seconds": 5.2049060999415815,
+  "completed": 5,
+  "planned": 5,
+  "results": [
+    {
+      "test_pattern_id": 0,
+      "method": "real_gs",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "restarts": 3,
+      "restart_amplitude_residuals": [
+        0.3761659847954582,
+        0.3346892392628126,
+        0.3293180928335488
+      ],
+      "selected_restart": 2,
+      "selection": "observed_amplitude_residual",
+      "signal_domain": "real",
+      "phase_nmse": 0.5299396052806148,
+      "relative_amplitude_residual": 0.3293180928335488,
+      "binary_pattern_accuracy": 0.908125,
+      "balanced_binary_accuracy": 0.9230902592553079,
+      "majority_class_accuracy": 0.7725,
+      "real_display_metrics": {
+        "phase_nmse": 0.5299396052806148,
+        "relative_amplitude_residual": 0.3293180928335488,
+        "binary_pattern_accuracy": 0.908125,
+        "balanced_binary_accuracy": 0.9230902592553079,
+        "majority_class_accuracy": 0.7725
+      },
+      "solve_wall_seconds": 99.47263380000368
+    },
+    {
+      "test_pattern_id": 1,
+      "method": "real_gs",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "restarts": 3,
+      "restart_amplitude_residuals": [
+        0.33748488960755985,
+        0.38595341406933487,
+        0.3639862374146629
+      ],
+      "selected_restart": 0,
+      "selection": "observed_amplitude_residual",
+      "signal_domain": "real",
+      "phase_nmse": 0.6479224034664481,
+      "relative_amplitude_residual": 0.33748488960755985,
+      "binary_pattern_accuracy": 0.879375,
+      "balanced_binary_accuracy": 0.8860043648936303,
+      "majority_class_accuracy": 0.679375,
+      "real_display_metrics": {
+        "phase_nmse": 0.6479224034664481,
+        "relative_amplitude_residual": 0.33748488960755985,
+        "binary_pattern_accuracy": 0.879375,
+        "balanced_binary_accuracy": 0.8860043648936303,
+        "majority_class_accuracy": 0.679375
+      },
+      "solve_wall_seconds": 86.08771690004505
+    },
+    {
+      "test_pattern_id": 2,
+      "method": "real_gs",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "restarts": 3,
+      "restart_amplitude_residuals": [
+        0.34178494367351436,
+        0.36405454302958046,
+        0.38058892146435
+      ],
+      "selected_restart": 0,
+      "selection": "observed_amplitude_residual",
+      "signal_domain": "real",
+      "phase_nmse": 0.9127426197462312,
+      "relative_amplitude_residual": 0.34178494367351436,
+      "binary_pattern_accuracy": 0.808125,
+      "balanced_binary_accuracy": 0.8217368061727918,
+      "majority_class_accuracy": 0.85875,
+      "real_display_metrics": {
+        "phase_nmse": 0.9127426197462312,
+        "relative_amplitude_residual": 0.34178494367351436,
+        "binary_pattern_accuracy": 0.808125,
+        "balanced_binary_accuracy": 0.8217368061727918,
+        "majority_class_accuracy": 0.85875
+      },
+      "solve_wall_seconds": 85.66036640002858
+    },
+    {
+      "test_pattern_id": 3,
+      "method": "real_gs",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "restarts": 3,
+      "restart_amplitude_residuals": [
+        0.37694781324022064,
+        0.377625587371957,
+        0.3588421510035721
+      ],
+      "selected_restart": 2,
+      "selection": "observed_amplitude_residual",
+      "signal_domain": "real",
+      "phase_nmse": 1.6078817462131045,
+      "relative_amplitude_residual": 0.3588421510035721,
+      "binary_pattern_accuracy": 0.68,
+      "balanced_binary_accuracy": 0.6972142859126108,
+      "majority_class_accuracy": 0.830625,
+      "real_display_metrics": {
+        "phase_nmse": 1.6078817462131045,
+        "relative_amplitude_residual": 0.3588421510035721,
+        "binary_pattern_accuracy": 0.68,
+        "balanced_binary_accuracy": 0.6972142859126108,
+        "majority_class_accuracy": 0.830625
+      },
+      "solve_wall_seconds": 79.39334920002148
+    },
+    {
+      "test_pattern_id": 4,
+      "method": "real_gs",
+      "status": "max_iter_reached",
+      "iterations": 500,
+      "restarts": 3,
+      "restart_amplitude_residuals": [
+        0.372318980160052,
+        0.36959119243367977,
+        0.3730591306779918
+      ],
+      "selected_restart": 1,
+      "selection": "observed_amplitude_residual",
+      "signal_domain": "real",
+      "phase_nmse": 2.181344622015958,
+      "relative_amplitude_residual": 0.36959119243367977,
+      "binary_pattern_accuracy": 0.59125,
+      "balanced_binary_accuracy": 0.6063598717688394,
+      "majority_class_accuracy": 0.931875,
+      "real_display_metrics": {
+        "phase_nmse": 2.181344622015958,
+        "relative_amplitude_residual": 0.36959119243367977,
+        "binary_pattern_accuracy": 0.59125,
+        "balanced_binary_accuracy": 0.6063598717688394,
+        "majority_class_accuracy": 0.931875
+      },
+      "solve_wall_seconds": 104.00111090007704
+    }
+  ]
+}

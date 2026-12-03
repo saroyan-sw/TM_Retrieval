@@ -61,7 +61,7 @@ def test_lifted_and_rank_one_residuals_are_saved_separately(backend, tmp_path):
     assert row['backend_status'] == 'optimal' and row['backend_iterations'] > 0
     assert row['feasible'] and row['numerical_rank'] == 2
     assert row['lifted_intensity_residual_norm'] < 1e-5
-    assert row['rank1_intensity_residual_norm'] > 0.5
+    assert row['rank1_intensity_residual_norm'] < 1e-5
     assert report['rows'][1]['status'] == 'unsupported_mask'
     assert json.loads((tmp_path / 'status.json').read_text()) == report
     with np.load(tmp_path / row['estimate_file'], allow_pickle=False) as arrays:

@@ -1,0 +1,167 @@
+{
+  "protocol": {
+    "matrix": {
+      "kind": "author_released_control",
+      "path": "C:\\Users\\erik.saroyan\\Downloads\\TransmissionMatrices\\TransmissionMatrices\\Coherent_Data\\PhaseSLM_40x40\\A_prVAMP.mat",
+      "sha256": "c062925af8a17a71396d54bd04ee5b0f35609f018d7bd3bf7689427c73d5718f"
+    },
+    "method": "gs_prvamp",
+    "iterations": 200,
+    "gs_iterations": 200,
+    "rows": 65535,
+    "modes": 1600,
+    "source_sha256": {
+      "src\\tmbench\\imaging.py": "e208fda9ad960ed8c30b59cb85a1d8394ed2cef1b47fffa2656ffa61183a021e",
+      "src\\tmbench\\solvers\\prvamp\\linear.py": "0aa5a35c9b577e1e55be41150651bf390dbbe3a994d8eb850f5f8a255b5a2a48",
+      "src\\tmbench\\solvers\\prvamp\\messages.py": "81a8deaed21d9d38a299fb0d791ed9f58fa38e5c68f6224033658380e81835b7",
+      "src\\tmbench\\solvers\\prvamp\\moments.py": "a775bb8110d4be9ad066994624039096bf953cdb1d7c96b956e13d008a091f8c",
+      "src\\tmbench\\solvers\\prvamp\\release.py": "9df81c24b62b0618613fe091b8f7b394c48de99cd3a4a1cd4995270bfc42d0e7",
+      "src\\tmbench\\solvers\\prvamp\\solver.py": "cae97749af7dc98450fc9aec5eb1be764d50cf1197647abf8eb8ccb8c8d8dea0",
+      "src\\tmbench\\solvers\\prvamp\\utils.py": "2f47cf8a254df6c16f1f9c0f3926867a8dd42b74648e94e2c0ec290322ce1314",
+      "src\\tmbench\\solvers\\prvamp\\__init__.py": "96c3746f1821f1ecb498dc1fcded6cfcca98ac3fdd76d0df51ae8034df348991",
+      "C:\\Users\\erik.saroyan\\Codes\\TM_Retrieval\\scripts\\run_release_imaging.py": "f4d965a66b6d218f7c9f3e6b3dbc88d24eb6ddb706f83e1d37aa0633220e27df"
+    },
+    "data_sha256": {
+      "XH_test.mat": "c31a96a71f2138ade2bfd8f4a3bd8329e6e0debdc1bce87673537aaeebc309e7",
+      "YH_squared_test.mat": "c01c133f992b21afe3496625543023796202187f26ccbf11f4a4fa9ac15d12b0"
+    },
+    "synthetic_control": false,
+    "row_cutoff": 0.4,
+    "reference": "Rice November 2017 demo; GAMPmatlab equations r633; NumPy implementation"
+  },
+  "preparation_seconds": 96.0120625999989,
+  "completed": 5,
+  "planned": 5,
+  "results": [
+    {
+      "test_pattern_id": 0,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.32102469501049885,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 1.90215418678414,
+      "noise_retry_errors": [],
+      "output_channel": "amos_bounds",
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.54289793704594,
+      "relative_amplitude_residual": 0.3235972244923167,
+      "binary_pattern_accuracy": 0.8925,
+      "balanced_binary_accuracy": 0.9275134250862407,
+      "majority_class_accuracy": 0.7725,
+      "real_display_metrics": {
+        "phase_nmse": 0.5253485655778402,
+        "relative_amplitude_residual": 0.3323138745609364,
+        "binary_pattern_accuracy": 0.8925,
+        "balanced_binary_accuracy": 0.9275134250862407,
+        "majority_class_accuracy": 0.7725
+      },
+      "solve_wall_seconds": 92.15136309992522
+    },
+    {
+      "test_pattern_id": 1,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.33112802766995825,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 2.057037309001749,
+      "noise_retry_errors": [],
+      "output_channel": "amos_bounds",
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.48149299941628576,
+      "relative_amplitude_residual": 0.33630177835779046,
+      "binary_pattern_accuracy": 0.92,
+      "balanced_binary_accuracy": 0.9395783232998165,
+      "majority_class_accuracy": 0.679375,
+      "real_display_metrics": {
+        "phase_nmse": 0.45902933981579935,
+        "relative_amplitude_residual": 0.34712964016107484,
+        "binary_pattern_accuracy": 0.92,
+        "balanced_binary_accuracy": 0.9395783232998165,
+        "majority_class_accuracy": 0.679375
+      },
+      "solve_wall_seconds": 87.33925910003018
+    },
+    {
+      "test_pattern_id": 2,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.30456756966328014,
+      "status": "fixed_point_tolerance",
+      "iterations": 181,
+      "noise_variance": 1.7578678937872017,
+      "noise_retry_errors": [],
+      "output_channel": "amos_bounds",
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.6889201334910822,
+      "relative_amplitude_residual": 0.30660643285023703,
+      "binary_pattern_accuracy": 0.80375,
+      "balanced_binary_accuracy": 0.8635532197189267,
+      "majority_class_accuracy": 0.85875,
+      "real_display_metrics": {
+        "phase_nmse": 0.673744326948549,
+        "relative_amplitude_residual": 0.31462187435901967,
+        "binary_pattern_accuracy": 0.804375,
+        "balanced_binary_accuracy": 0.8639171207378495,
+        "majority_class_accuracy": 0.85875
+      },
+      "solve_wall_seconds": 89.42571750003844
+    },
+    {
+      "test_pattern_id": 3,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.3122443539719984,
+      "status": "max_iter_reached",
+      "iterations": 200,
+      "noise_variance": 1.7931552297700022,
+      "noise_retry_errors": [],
+      "output_channel": "amos_bounds",
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.7198254631034254,
+      "relative_amplitude_residual": 0.31536704002351507,
+      "binary_pattern_accuracy": 0.785,
+      "balanced_binary_accuracy": 0.8309218983837694,
+      "majority_class_accuracy": 0.830625,
+      "real_display_metrics": {
+        "phase_nmse": 0.7050630992591073,
+        "relative_amplitude_residual": 0.3236010092945828,
+        "binary_pattern_accuracy": 0.785,
+        "balanced_binary_accuracy": 0.8309218983837694,
+        "majority_class_accuracy": 0.830625
+      },
+      "solve_wall_seconds": 72.28954310005065
+    },
+    {
+      "test_pattern_id": 4,
+      "method": "gs_prvamp",
+      "initializer": "literal_Rice_GS_m",
+      "gs_iterations": 200,
+      "gs_relative_amplitude_residual": 0.27081978846544796,
+      "status": "fixed_point_tolerance",
+      "iterations": 78,
+      "noise_variance": 1.4032570279775018,
+      "noise_retry_errors": [],
+      "output_channel": "amos_bounds",
+      "backend": "numpy_VampGlmEst2_r633_equations",
+      "phase_nmse": 0.7596624803287368,
+      "relative_amplitude_residual": 0.2722352052297538,
+      "binary_pattern_accuracy": 0.7575,
+      "balanced_binary_accuracy": 0.8358714981017604,
+      "majority_class_accuracy": 0.931875,
+      "real_display_metrics": {
+        "phase_nmse": 0.7493663543843688,
+        "relative_amplitude_residual": 0.2788550084515092,
+        "binary_pattern_accuracy": 0.75625,
+        "balanced_binary_accuracy": 0.8352008072902245,
+        "majority_class_accuracy": 0.931875
+      },
+      "solve_wall_seconds": 42.872885899967514
+    }
+  ]
+}

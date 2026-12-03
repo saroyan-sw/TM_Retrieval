@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import time
 import tracemalloc
@@ -118,10 +119,17 @@ def run(manifest_path, data_dir, policy_path, config_path, output, method='prvam
     output.mkdir(parents=True, exist_ok=True)
     write_json(output / 'inspection.json', dataset.report)
     def git(*args):
-        return subprocess.check_output(['git', '-c', f'safe.directory={Path.cwd().as_posix()}', *args], text=True).strip()
+        executable = shutil.which('git')
+        if executable is None and os.name == 'nt':
+            candidate = Path(os.environ.get('ProgramFiles', 'C:/Program Files'))/'Git/cmd/git.exe'
+            executable = str(candidate) if candidate.is_file() else None
+        if executable is None:
+            return None
+        return subprocess.check_output([executable, '-c', f'safe.directory={Path.cwd().as_posix()}', *args], text=True).strip()
+    dirty = git('status','--porcelain')
     versions = dict(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__,
                     platform=platform.platform(), device='CPU', git_commit=git('rev-parse', 'HEAD'),
-                    git_dirty=bool(git('status', '--porcelain')),
+                    git_dirty=bool(dirty) if dirty is not None else None,
                     threads={k: os.getenv(k) for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS')},
                     config=config, manifest=manifest, policy=policy, method=method)
     write_json(output / 'provenance.json', versions)

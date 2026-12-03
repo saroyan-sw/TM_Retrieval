@@ -19,6 +19,9 @@ def fit_rows(train, config, output):
     seed = options.pop('seed')
     spectral_iterations = options.pop('spectral_iterations')
     implementation = options.pop('implementation', 'dense_scs')
+    anchor_policy = options.pop('anchor_policy', 'spectral')
+    if anchor_policy not in ('spectral','real_rank_two'):
+        raise ValueError('Unknown PhaseMax anchor policy')
     if implementation == 'operator':
         solver_class = OperatorPhaseMax
         backend = OperatorPhaseMax.backend
@@ -38,7 +41,9 @@ def fit_rows(train, config, output):
     records = [dict(detector_id=int(row), status='pending') for row in train.detector_ids]
     summary = dict(status='running', method='phasemax', variant=settings.variant,
                    backend=backend, backend_started=False, backend_warm_start=False,
-                   anchor_policy='training_intensity_spectral', anchor_iterations=spectral_iterations,
+                   anchor_policy='training_rank_two_spectral' if anchor_policy == 'real_rank_two'
+                                 and np.isrealobj(train.X) else 'training_intensity_spectral',
+                   anchor_iterations=spectral_iterations,
                    anchor_seed=seed, attempted_rows=len(records), rows=records,
                    training_shape=list(train.X.shape), solver_config=asdict(settings))
     if implementation == 'dense_scs':
@@ -82,7 +87,9 @@ def fit_rows(train, config, output):
                 record.update(anchor_seed=row_seed, anchor_status='running')
                 tick = time.perf_counter()
                 try:
-                    anchor = initializer.spectral_initialize(intensities, iterations=spectral_iterations, seed=row_seed)
+                    initialize = (initializer.real_probe_anchor if anchor_policy == 'real_rank_two'
+                                  and np.isrealobj(train.X) else initializer.spectral_initialize)
+                    anchor = initialize(intensities, iterations=spectral_iterations, seed=row_seed)
                     anchor /= np.linalg.norm(anchor)
                 finally:
                     record['anchor_seconds'] = time.perf_counter() - tick

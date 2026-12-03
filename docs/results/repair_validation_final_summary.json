@@ -1,0 +1,3640 @@
+{
+  "metadata": {
+    "config": {
+      "seed": 20261127,
+      "solver_protocol": "corrected",
+      "timing_modes": [],
+      "timing_trials": 1,
+      "oversampling_modes": 256,
+      "oversampling_ratios": [
+        12
+      ],
+      "noise_levels": [
+        1
+      ],
+      "sweep_trials": 5,
+      "image_modes": 64,
+      "image_trials": 1,
+      "patterns_per_mode": 12,
+      "simulation_cpu_limit_seconds": 3600,
+      "rice_enabled": false,
+      "rice_methods": [],
+      "rice_matched_methods": [],
+      "assumed_training_noise_fraction": 0.01,
+      "iteration_overrides": {
+        "phaselift": 1000,
+        "phasemax": 1000
+      }
+    },
+    "source_sha256": "8d485ee77adb1b0d0d0406031d088fcd6d537ea6ab282d29cd3d3ef21537d7ed",
+    "platform": "Windows-10-10.0.20348-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "logical_cpus": 28,
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "thread_settings": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "memory_measure": "Maximum OS-reported working set over each worker lifetime"
+  },
+  "simulation": [
+    {
+      "study": "image_amplitude",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.22499240404469292,
+        "q25": 0.22499240404469292,
+        "q75": 0.22499240404469292
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.22499240404469292,
+        "q25": 0.22499240404469292,
+        "q75": 0.22499240404469292
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.004762599943205714,
+        "q25": 0.004762599943205714,
+        "q75": 0.004762599943205714
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.4747353729641312,
+        "q25": 0.4747353729641312,
+        "q75": 0.4747353729641312
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.4747353729641312,
+        "q25": 0.4747353729641312,
+        "q75": 0.4747353729641312
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.0026299000019207597,
+        "q25": 0.0026299000019207597,
+        "q75": 0.0026299000019207597
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.05297989809324909,
+        "q25": 0.05297989809324909,
+        "q75": 0.05297989809324909
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.05297989809324909,
+        "q25": 0.05297989809324909,
+        "q75": 0.05297989809324909
+      },
+      "solve_cpu_seconds": {
+        "median": 2.0,
+        "q25": 2.0,
+        "q75": 2.0
+      },
+      "solve_wall_seconds": {
+        "median": 1.9887346000177786,
+        "q25": 1.9887346000177786,
+        "q75": 1.9887346000177786
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 1000.0,
+        "q25": 1000.0,
+        "q75": 1000.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 3.8008242796184937,
+        "q25": 3.8008242796184937,
+        "q75": 3.8008242796184937
+      },
+      "phase_conjugation_nmse": {
+        "median": 3.8008242796184937,
+        "q25": 3.8008242796184937,
+        "q75": 3.8008242796184937
+      },
+      "solve_cpu_seconds": {
+        "median": 0.109375,
+        "q25": 0.109375,
+        "q75": 0.109375
+      },
+      "solve_wall_seconds": {
+        "median": 0.11089969996828586,
+        "q25": 0.11089969996828586,
+        "q75": 0.11089969996828586
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "constraint_violation": {
+        "median": 0.00029999437883998503,
+        "q25": 0.00029999437883998503,
+        "q75": 0.00029999437883998503
+      },
+      "iterations": {
+        "median": 1000.0,
+        "q25": 1000.0,
+        "q75": 1000.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 11.382919563750676,
+        "q25": 11.382919563750676,
+        "q75": 11.382919563750676
+      },
+      "phase_conjugation_nmse": {
+        "median": 11.382919563750676,
+        "q25": 11.382919563750676,
+        "q75": 11.382919563750676
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.015117699978873134,
+        "q25": 0.015117699978873134,
+        "q75": 0.015117699978873134
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.053624733486250124,
+        "q25": 0.053624733486250124,
+        "q75": 0.053624733486250124
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.053624733486250124,
+        "q25": 0.053624733486250124,
+        "q75": 0.053624733486250124
+      },
+      "solve_cpu_seconds": {
+        "median": 0.703125,
+        "q25": 0.703125,
+        "q75": 0.703125
+      },
+      "solve_wall_seconds": {
+        "median": 0.7042358999606222,
+        "q25": 0.7042358999606222,
+        "q75": 0.7042358999606222
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.03125
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0
+      },
+      "phase_conjugation_nmse": {
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.010558900074101985,
+        "q25": 0.010558900074101985,
+        "q75": 0.010558900074101985
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 1.6161552553793521,
+        "q25": 1.6161552553793521,
+        "q75": 1.6161552553793521
+      },
+      "phase_conjugation_nmse": {
+        "median": 1.6161552553793521,
+        "q25": 1.6161552553793521,
+        "q75": 1.6161552553793521
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.022414500010199845,
+        "q25": 0.022414500010199845,
+        "q75": 0.022414500010199845
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_amplitude",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 0,
+      "converged": 0,
+      "statuses": {
+        "failed": 1
+      },
+      "finite_coverage": 0.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.0022730999626219273,
+        "q25": 0.0022730999626219273,
+        "q75": 0.0022730999626219273
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "max_worker_peak_rss_bytes": 54980608
+    },
+    {
+      "study": "image_amplitude",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 0,
+      "converged": 0,
+      "statuses": {
+        "failed": 1
+      },
+      "finite_coverage": 0.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.0021858999971300364,
+        "q25": 0.0021858999971300364,
+        "q75": 0.0021858999971300364
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "max_worker_peak_rss_bytes": 54980608
+    },
+    {
+      "study": "image_gaussian",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 9.643094546265716e-22,
+        "q25": 9.643094546265716e-22,
+        "q75": 9.643094546265716e-22
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.005137800006195903,
+        "q25": 0.005137800006195903,
+        "q75": 0.005137800006195903
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 9.163465510324607e-10,
+        "q25": 9.163465510324607e-10,
+        "q75": 9.163465510324607e-10
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.0030496999388560653,
+        "q25": 0.0030496999388560653,
+        "q75": 0.0030496999388560653
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 5.188994363403232e-10,
+        "q25": 5.188994363403232e-10,
+        "q75": 5.188994363403232e-10
+      },
+      "solve_cpu_seconds": {
+        "median": 1.390625,
+        "q25": 1.390625,
+        "q75": 1.390625
+      },
+      "solve_wall_seconds": {
+        "median": 1.3893405999988317,
+        "q25": 1.3893405999988317,
+        "q75": 1.3893405999988317
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 283.0,
+        "q25": 283.0,
+        "q75": 283.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 2.433972989221252e-12,
+        "q25": 2.433972989221252e-12,
+        "q75": 2.433972989221252e-12
+      },
+      "solve_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.03125
+      },
+      "solve_wall_seconds": {
+        "median": 0.03755730006378144,
+        "q25": 0.03755730006378144,
+        "q75": 0.03755730006378144
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "constraint_violation": {
+        "median": 1.992007564011189e-06,
+        "q25": 1.992007564011189e-06,
+        "q75": 1.992007564011189e-06
+      },
+      "iterations": {
+        "median": 228.0,
+        "q25": 228.0,
+        "q75": 228.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.00010532592543657271,
+        "q25": 0.00010532592543657271,
+        "q75": 0.00010532592543657271
+      },
+      "solve_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.046875,
+        "q75": 0.046875
+      },
+      "solve_wall_seconds": {
+        "median": 0.047002899926155806,
+        "q25": 0.047002899926155806,
+        "q75": 0.047002899926155806
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "best_iterate_retained": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 1,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 2.5546995186536238e-08,
+        "q25": 2.5546995186536238e-08,
+        "q75": 2.5546995186536238e-08
+      },
+      "solve_cpu_seconds": {
+        "median": 0.734375,
+        "q25": 0.734375,
+        "q75": 0.734375
+      },
+      "solve_wall_seconds": {
+        "median": 0.7437284999759868,
+        "q25": 0.7437284999759868,
+        "q75": 0.7437284999759868
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "fixed_point_tolerance": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 3.4779708949020905e-14,
+        "q25": 3.4779708949020905e-14,
+        "q75": 3.4779708949020905e-14
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.013863799977116287,
+        "q25": 0.013863799977116287,
+        "q75": 0.013863799977116287
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 32.0,
+        "q25": 32.0,
+        "q75": 32.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 4.5370231431176525e-09,
+        "q25": 4.5370231431176525e-09,
+        "q75": 4.5370231431176525e-09
+      },
+      "solve_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.046875,
+        "q75": 0.046875
+      },
+      "solve_wall_seconds": {
+        "median": 0.03840279998257756,
+        "q25": 0.03840279998257756,
+        "q75": 0.03840279998257756
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.014670412067320905,
+        "q25": 0.014670412067320905,
+        "q75": 0.014670412067320905
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.004258899949491024,
+        "q25": 0.004258899949491024,
+        "q75": 0.004258899949491024
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_gaussian",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.320429783808999e-15,
+        "q25": 1.320429783808999e-15,
+        "q75": 1.320429783808999e-15
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.01424849999602884,
+        "q25": 0.01424849999602884,
+        "q75": 0.01424849999602884
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 313.0,
+        "q25": 313.0,
+        "q75": 313.0
+      },
+      "max_worker_peak_rss_bytes": 57466880,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 3.4629620557577245e-05,
+        "q25": 3.4629620557577245e-05,
+        "q75": 3.4629620557577245e-05
+      },
+      "phase_conjugation_nmse": {
+        "median": 3.4629620557577245e-05,
+        "q25": 3.4629620557577245e-05,
+        "q75": 3.4629620557577245e-05
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.0055945999920368195,
+        "q25": 0.0055945999920368195,
+        "q75": 0.0055945999920368195
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.0005570189705179006,
+        "q25": 0.0005570189705179006,
+        "q75": 0.0005570189705179006
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0005570189705179006,
+        "q25": 0.0005570189705179006,
+        "q75": 0.0005570189705179006
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.002701899968087673,
+        "q25": 0.002701899968087673,
+        "q75": 0.002701899968087673
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.189109296126924e-10,
+        "q25": 1.189109296126924e-10,
+        "q75": 1.189109296126924e-10
+      },
+      "phase_conjugation_nmse": {
+        "median": 1.189109296126924e-10,
+        "q25": 1.189109296126924e-10,
+        "q75": 1.189109296126924e-10
+      },
+      "solve_cpu_seconds": {
+        "median": 0.390625,
+        "q25": 0.390625,
+        "q75": 0.390625
+      },
+      "solve_wall_seconds": {
+        "median": 0.38687729998491704,
+        "q25": 0.38687729998491704,
+        "q75": 0.38687729998491704
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 191.0,
+        "q25": 191.0,
+        "q75": 191.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 3.587147603350261e-11,
+        "q25": 3.587147603350261e-11,
+        "q75": 3.587147603350261e-11
+      },
+      "phase_conjugation_nmse": {
+        "median": 3.587147603350261e-11,
+        "q25": 3.587147603350261e-11,
+        "q75": 3.587147603350261e-11
+      },
+      "solve_cpu_seconds": {
+        "median": 0.078125,
+        "q25": 0.078125,
+        "q75": 0.078125
+      },
+      "solve_wall_seconds": {
+        "median": 0.07795100007206202,
+        "q25": 0.07795100007206202,
+        "q75": 0.07795100007206202
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "constraint_violation": {
+        "median": 5.20865127737828e-06,
+        "q25": 5.20865127737828e-06,
+        "q75": 5.20865127737828e-06
+      },
+      "iterations": {
+        "median": 681.0,
+        "q25": 681.0,
+        "q75": 681.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.00024185451609740757,
+        "q25": 0.00024185451609740757,
+        "q75": 0.00024185451609740757
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.00024185451609740757,
+        "q25": 0.00024185451609740757,
+        "q75": 0.00024185451609740757
+      },
+      "solve_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.03125
+      },
+      "solve_wall_seconds": {
+        "median": 0.030750300036743283,
+        "q25": 0.030750300036743283,
+        "q75": 0.030750300036743283
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "diverged_best_retained": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 1,
+      "numerically_diverged": 1,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.0005814471854033642,
+        "q25": 0.0005814471854033642,
+        "q75": 0.0005814471854033642
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0005814471854033642,
+        "q25": 0.0005814471854033642,
+        "q75": 0.0005814471854033642
+      },
+      "solve_cpu_seconds": {
+        "median": 0.421875,
+        "q25": 0.421875,
+        "q75": 0.421875
+      },
+      "solve_wall_seconds": {
+        "median": 0.4158580999355763,
+        "q25": 0.4158580999355763,
+        "q75": 0.4158580999355763
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.046875,
+        "q75": 0.046875
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 29.0,
+        "q25": 29.0,
+        "q75": 29.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 3.503872664297869e-05,
+        "q25": 3.503872664297869e-05,
+        "q75": 3.503872664297869e-05
+      },
+      "phase_conjugation_nmse": {
+        "median": 3.503872664297869e-05,
+        "q25": 3.503872664297869e-05,
+        "q75": 3.503872664297869e-05
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.010279100039042532,
+        "q25": 0.010279100039042532,
+        "q75": 0.010279100039042532
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.0006446123290718989,
+        "q25": 0.0006446123290718989,
+        "q75": 0.0006446123290718989
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0006446123290718989,
+        "q25": 0.0006446123290718989,
+        "q75": 0.0006446123290718989
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.021375400014221668,
+        "q25": 0.021375400014221668,
+        "q75": 0.021375400014221668
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.00011324009656121571,
+        "q25": 0.00011324009656121571,
+        "q75": 0.00011324009656121571
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.00011324009656121571,
+        "q25": 0.00011324009656121571,
+        "q75": 0.00011324009656121571
+      },
+      "solve_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "solve_wall_seconds": {
+        "median": 0.006441000034101307,
+        "q25": 0.006441000034101307,
+        "q75": 0.006441000034101307
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "image_phase",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 1,
+      "recorded": 1,
+      "finite": 1,
+      "converged": 1,
+      "statuses": {
+        "converged": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_conjugation_nmse_recovered": 1,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 2.1992205560752933e-16,
+        "q25": 2.1992205560752933e-16,
+        "q75": 2.1992205560752933e-16
+      },
+      "phase_conjugation_nmse": {
+        "median": 2.1992205560752933e-16,
+        "q25": 2.1992205560752933e-16,
+        "q75": 2.1992205560752933e-16
+      },
+      "solve_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "solve_wall_seconds": {
+        "median": 0.010233800043351948,
+        "q25": 0.010233800043351948,
+        "q75": 0.010233800043351948
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 147.0,
+        "q25": 147.0,
+        "q75": 147.0
+      },
+      "max_worker_peak_rss_bytes": 54980608,
+      "median_error_image_trial": 0
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 2,
+      "phase_nmse_recovery_fraction": 0.4,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6780892540796308,
+        "q25": 0.00454971575827763,
+        "q75": 1.8776082651637689
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.003475409977920208,
+        "q25": 0.002875195818318088,
+        "q75": 0.004058595134645899
+      },
+      "solve_cpu_seconds": {
+        "median": 0.140625,
+        "q25": 0.125,
+        "q75": 0.140625
+      },
+      "solve_wall_seconds": {
+        "median": 0.13891330000478774,
+        "q25": 0.12320679996628314,
+        "q75": 0.14875000005122274
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.09375,
+        "q25": 0.09375,
+        "q75": 0.09375
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 3,
+      "phase_conjugation_nmse_recovery_fraction": 0.6,
+      "phase_nmse": {
+        "median": 1.671582787894491,
+        "q25": 0.5219304544835011,
+        "q75": 1.6780523512213934
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.00347129472836741,
+        "q25": 0.0028749220130055235,
+        "q75": 0.08495757625906158
+      },
+      "solve_cpu_seconds": {
+        "median": 0.078125,
+        "q25": 0.0625,
+        "q75": 0.09375
+      },
+      "solve_wall_seconds": {
+        "median": 0.07672130002174526,
+        "q25": 0.06779639993328601,
+        "q75": 0.09165309998206794
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.09375,
+        "q25": 0.09375,
+        "q75": 0.09375
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 2,
+      "phase_conjugation_nmse_recovery_fraction": 0.4,
+      "phase_nmse": {
+        "median": 0.014633224859908273,
+        "q25": 0.01098564131054296,
+        "q75": 1.601871074055848
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.01098564131054296,
+        "q25": 0.009142558726281608,
+        "q75": 0.011129343077507915
+      },
+      "solve_cpu_seconds": {
+        "median": 87.703125,
+        "q25": 87.34375,
+        "q75": 88.3125
+      },
+      "solve_wall_seconds": {
+        "median": 87.98169430007692,
+        "q25": 87.63347440003417,
+        "q75": 88.6678883000277
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.03125
+      },
+      "iterations": {
+        "median": 1000.0,
+        "q25": 1000.0,
+        "q75": 1000.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 1.1282656918488168,
+        "q25": 0.8703305052282553,
+        "q75": 1.1865967236546588
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.3968973379973463,
+        "q25": 0.2680498777036828,
+        "q75": 0.39966955999815446
+      },
+      "solve_cpu_seconds": {
+        "median": 3.328125,
+        "q25": 3.3125,
+        "q75": 3.734375
+      },
+      "solve_wall_seconds": {
+        "median": 3.331453899969347,
+        "q25": 3.309329599956982,
+        "q75": 3.7718337000114843
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.25,
+        "q25": 0.1875,
+        "q75": 0.25
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.015625,
+        "q75": 0.03125
+      },
+      "constraint_violation": {
+        "median": 0.013101334000693424,
+        "q25": 0.012549525583148036,
+        "q75": 0.02117636177864568
+      },
+      "iterations": {
+        "median": 1000.0,
+        "q25": 1000.0,
+        "q75": 1000.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 0,
+      "converged": 0,
+      "statuses": {
+        "diverged": 5
+      },
+      "finite_coverage": 0.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 5,
+      "recovery_nmse_threshold": 0.01,
+      "solve_cpu_seconds": {
+        "median": 0.171875,
+        "q25": 0.171875,
+        "q75": 0.171875
+      },
+      "solve_wall_seconds": {
+        "median": 0.16907860001083463,
+        "q25": 0.16162669996265322,
+        "q75": 0.17500209994614124
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 2,
+      "phase_nmse_recovery_fraction": 0.4,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6878640801436187,
+        "q25": 0.005518788899586567,
+        "q75": 1.8660247767657578
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.003432540549652412,
+        "q25": 0.0028679445236890746,
+        "q75": 0.003693528755586686
+      },
+      "solve_cpu_seconds": {
+        "median": 7.859375,
+        "q25": 7.796875,
+        "q75": 7.859375
+      },
+      "solve_wall_seconds": {
+        "median": 7.870566199999303,
+        "q25": 7.838883799966425,
+        "q75": 7.8709351000143215
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.1875,
+        "q25": 0.1875,
+        "q75": 0.203125
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 1,
+      "statuses": {
+        "max_iter_reached": 4,
+        "fixed_point_tolerance": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 2,
+      "phase_nmse_recovery_fraction": 0.4,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6705200434378231,
+        "q25": 0.003674004910646864,
+        "q75": 1.8675911129619789
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.003411126017141776,
+        "q25": 0.002828208461207711,
+        "q75": 0.003674004910646864
+      },
+      "solve_cpu_seconds": {
+        "median": 0.078125,
+        "q25": 0.078125,
+        "q75": 0.078125
+      },
+      "solve_wall_seconds": {
+        "median": 0.07655230001546443,
+        "q25": 0.07290280004963279,
+        "q75": 0.07981630007270724
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.09375,
+        "q25": 0.09375,
+        "q75": 0.109375
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 1.3555446831156488,
+        "q25": 0.7915762779026287,
+        "q75": 1.5279018085397715
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.2173241779749035,
+        "q25": 0.20361809879256082,
+        "q75": 0.38089000724987293
+      },
+      "solve_cpu_seconds": {
+        "median": 0.1875,
+        "q25": 0.171875,
+        "q75": 0.1875
+      },
+      "solve_wall_seconds": {
+        "median": 0.19498550007119775,
+        "q25": 0.17541919997893274,
+        "q75": 0.19803790003061295
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.03125
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 0,
+      "converged": 0,
+      "statuses": {
+        "failed": 5
+      },
+      "finite_coverage": 0.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "solve_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.046875,
+        "q75": 0.0625
+      },
+      "solve_wall_seconds": {
+        "median": 0.04430129996035248,
+        "q25": 0.04401109996251762,
+        "q75": 0.05158480000682175
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_amplitude_1",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 0,
+      "converged": 0,
+      "statuses": {
+        "failed": 5
+      },
+      "finite_coverage": 0.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "solve_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.03125
+      },
+      "solve_wall_seconds": {
+        "median": 0.03830230003222823,
+        "q25": 0.03633820009417832,
+        "q75": 0.040675300057046115
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "max_worker_peak_rss_bytes": 90533888
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.7324697026528448,
+        "q25": 1.660633415695901,
+        "q75": 1.8698021754919316
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0007895200982067126,
+        "q25": 0.0007411348903207017,
+        "q75": 0.0009026951295972031
+      },
+      "solve_cpu_seconds": {
+        "median": 0.34375,
+        "q25": 0.125,
+        "q75": 0.40625
+      },
+      "solve_wall_seconds": {
+        "median": 0.3380794000113383,
+        "q25": 0.11887430003844202,
+        "q75": 0.4426816999912262
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.1875,
+        "q25": 0.109375,
+        "q75": 0.1875
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 3,
+      "phase_conjugation_nmse_recovery_fraction": 0.6,
+      "phase_nmse": {
+        "median": 1.2090441519868527,
+        "q25": 1.0120669813765775,
+        "q75": 1.7302722972103886
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.003915103387840262,
+        "q25": 0.0008955451649667036,
+        "q75": 0.1894594827951465
+      },
+      "solve_cpu_seconds": {
+        "median": 0.21875,
+        "q25": 0.0625,
+        "q75": 0.234375
+      },
+      "solve_wall_seconds": {
+        "median": 0.2191085999365896,
+        "q25": 0.06954930000938475,
+        "q75": 0.23867460002657026
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.1875,
+        "q25": 0.109375,
+        "q75": 0.1875
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "converged": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6726905322523449,
+        "q25": 1.613794284015349,
+        "q75": 1.8155677763898337
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.002602325766335308,
+        "q25": 0.0024372293560752326,
+        "q75": 0.0028589004611576296
+      },
+      "solve_cpu_seconds": {
+        "median": 38.421875,
+        "q25": 27.296875,
+        "q75": 44.78125
+      },
+      "solve_wall_seconds": {
+        "median": 38.467871699947864,
+        "q25": 27.408788500004448,
+        "q75": 44.89043060003314
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.046875
+      },
+      "iterations": {
+        "median": 358.0,
+        "q25": 314.0,
+        "q75": 361.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 1.4867478562022995,
+        "q25": 0.01352801614757003,
+        "q75": 1.5070067387710189
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.01352801614757003,
+        "q25": 0.013377514317613701,
+        "q75": 0.013711041154112836
+      },
+      "solve_cpu_seconds": {
+        "median": 2.546875,
+        "q25": 2.03125,
+        "q75": 2.859375
+      },
+      "solve_wall_seconds": {
+        "median": 2.551870199968107,
+        "q25": 2.033460699953139,
+        "q75": 2.861145199974999
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.171875,
+        "q25": 0.09375,
+        "q75": 0.1875
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.015625
+      },
+      "constraint_violation": {
+        "median": 0.012551794970406316,
+        "q25": 0.012017942283356842,
+        "q75": 0.013800098208988532
+      },
+      "iterations": {
+        "median": 1000.0,
+        "q25": 1000.0,
+        "q75": 1000.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.7254543253294043,
+        "q25": 1.6506740661102068,
+        "q75": 1.8592654230696755
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0012045260531930101,
+        "q25": 0.0011471598944037967,
+        "q75": 0.0012244010353099747
+      },
+      "solve_cpu_seconds": {
+        "median": 0.3125,
+        "q25": 0.140625,
+        "q75": 0.421875
+      },
+      "solve_wall_seconds": {
+        "median": 0.3162434999831021,
+        "q25": 0.14088309998624027,
+        "q75": 0.4226238999981433
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.015625,
+        "q25": 0.015625,
+        "q75": 0.03125
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 3,
+        "best_iterate_retained": 2
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 2,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 2,
+      "phase_nmse_recovery_fraction": 0.4,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6798750662450563,
+        "q25": 0.0007838413628054556,
+        "q75": 1.8672642757421662
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0007838413628054556,
+        "q25": 0.0007430728583315435,
+        "q75": 0.0008959288268474131
+      },
+      "solve_cpu_seconds": {
+        "median": 12.546875,
+        "q25": 8.390625,
+        "q75": 13.046875
+      },
+      "solve_wall_seconds": {
+        "median": 12.543576500029303,
+        "q25": 8.437885100021958,
+        "q75": 13.064933100016788
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.296875,
+        "q25": 0.21875,
+        "q75": 0.5
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.015625,
+        "q75": 0.046875
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 3,
+      "phase_nmse_recovery_fraction": 0.6,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.0008953053705607441,
+        "q25": 0.000782343766535641,
+        "q75": 1.7294376721966236
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.000782343766535641,
+        "q25": 0.0007382212917945354,
+        "q75": 0.0008953053705607441
+      },
+      "solve_cpu_seconds": {
+        "median": 0.1875,
+        "q25": 0.09375,
+        "q75": 0.234375
+      },
+      "solve_wall_seconds": {
+        "median": 0.17689400003291667,
+        "q25": 0.10145040007773787,
+        "q75": 0.22906210005749017
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.125,
+        "q25": 0.09375,
+        "q75": 0.125
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_conjugation_nmse_recovered": 3,
+      "phase_conjugation_nmse_recovery_fraction": 0.6,
+      "phase_nmse": {
+        "median": 1.0838272933615187,
+        "q25": 0.3900630907940132,
+        "q75": 1.7287695878717626
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.00220637493768413,
+        "q25": 0.0008920754702057308,
+        "q75": 0.29220630618856563
+      },
+      "solve_cpu_seconds": {
+        "median": 0.421875,
+        "q25": 0.203125,
+        "q75": 0.453125
+      },
+      "solve_wall_seconds": {
+        "median": 0.42607759998645633,
+        "q25": 0.2127868999959901,
+        "q75": 0.46329320000950247
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.046875
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_conjugation_nmse_recovered": 0,
+      "phase_conjugation_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.46918841428120683,
+        "q25": 0.4525860551878068,
+        "q75": 0.6592469817264529
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.4446667317299379,
+        "q25": 0.41941752027623025,
+        "q75": 0.447410322512852
+      },
+      "solve_cpu_seconds": {
+        "median": 0.109375,
+        "q25": 0.078125,
+        "q75": 0.15625
+      },
+      "solve_wall_seconds": {
+        "median": 0.10372709995135665,
+        "q25": 0.08456280000973493,
+        "q75": 0.1562707000412047
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.03125,
+        "q75": 0.0625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "noise_phase_1",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "converged": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 2,
+      "phase_nmse_recovery_fraction": 0.4,
+      "phase_conjugation_nmse_recovered": 5,
+      "phase_conjugation_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.6619841054409523,
+        "q25": 0.0015270864043693347,
+        "q75": 1.872057586333968
+      },
+      "phase_conjugation_nmse": {
+        "median": 0.0014858970385805274,
+        "q25": 0.001425313519956931,
+        "q75": 0.0015270864043693347
+      },
+      "solve_cpu_seconds": {
+        "median": 0.59375,
+        "q25": 0.3125,
+        "q75": 0.671875
+      },
+      "solve_wall_seconds": {
+        "median": 0.5906025000149384,
+        "q25": 0.31548069999553263,
+        "q75": 0.6665774999419227
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0625,
+        "q25": 0.046875,
+        "q75": 0.078125
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "iterations": {
+        "median": 375.0,
+        "q25": 339.0,
+        "q75": 378.0
+      },
+      "max_worker_peak_rss_bytes": 91656192
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "gs100",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.8275762666749143e-18,
+        "q25": 2.230406755098345e-20,
+        "q75": 3.1186252738468255e-17
+      },
+      "solve_cpu_seconds": {
+        "median": 0.5,
+        "q25": 0.46875,
+        "q75": 0.53125
+      },
+      "solve_wall_seconds": {
+        "median": 0.49639949994161725,
+        "q25": 0.47297720005735755,
+        "q75": 0.5177345999982208
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.53125,
+        "q25": 0.5,
+        "q75": 0.5625
+      },
+      "iterations": {
+        "median": 100.0,
+        "q25": 100.0,
+        "q75": 100.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "gs50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 6.899240792903423e-07,
+        "q25": 1.4658121495667116e-08,
+        "q75": 3.599919844681508e-05
+      },
+      "solve_cpu_seconds": {
+        "median": 0.234375,
+        "q25": 0.234375,
+        "q75": 0.25
+      },
+      "solve_wall_seconds": {
+        "median": 0.235770900035277,
+        "q25": 0.2278532999334857,
+        "q75": 0.25621949997730553
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.53125,
+        "q25": 0.5,
+        "q75": 0.5625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "phaselift",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "converged": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 4.840765350699063e-09,
+        "q25": 4.12520188839183e-09,
+        "q75": 5.3191131245516255e-09
+      },
+      "solve_cpu_seconds": {
+        "median": 190.65625,
+        "q25": 190.15625,
+        "q75": 194.265625
+      },
+      "solve_wall_seconds": {
+        "median": 191.66260849998798,
+        "q25": 191.37854000006337,
+        "q75": 195.18139749998227
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.171875,
+        "q25": 0.15625,
+        "q75": 0.1875
+      },
+      "iterations": {
+        "median": 470.0,
+        "q25": 467.0,
+        "q75": 473.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "phasemax",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "converged": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 8.06839525685272e-13,
+        "q25": 7.647415057612752e-13,
+        "q75": 8.091463996824368e-13
+      },
+      "solve_cpu_seconds": {
+        "median": 3.96875,
+        "q25": 2.84375,
+        "q75": 5.703125
+      },
+      "solve_wall_seconds": {
+        "median": 4.437551400042139,
+        "q25": 2.834449899964966,
+        "q75": 6.747564799967222
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.25,
+        "q25": 0.234375,
+        "q75": 0.265625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.109375,
+        "q25": 0.109375,
+        "q75": 0.109375
+      },
+      "constraint_violation": {
+        "median": 1.6603323984565321e-06,
+        "q25": 1.6586860134559789e-06,
+        "q75": 1.7856101751645426e-06
+      },
+      "iterations": {
+        "median": 459.0,
+        "q25": 395.0,
+        "q75": 661.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prgamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.00020082258301593208,
+        "q25": 0.0001750785983122075,
+        "q75": 0.00020819965127057328
+      },
+      "solve_cpu_seconds": {
+        "median": 0.5625,
+        "q25": 0.546875,
+        "q75": 0.5625
+      },
+      "solve_wall_seconds": {
+        "median": 0.5691511000040919,
+        "q25": 0.5366978999227285,
+        "q75": 0.5708168999990448
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.03125,
+        "q25": 0.03125,
+        "q75": 0.046875
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prgamp",
+      "variance_policy": "training_energy",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 0.00015509642290844754,
+        "q25": 0.00014666521324319283,
+        "q75": 0.00016352693072637018
+      },
+      "solve_cpu_seconds": {
+        "median": 0.609375,
+        "q25": 0.578125,
+        "q75": 0.625
+      },
+      "solve_wall_seconds": {
+        "median": 0.6495491999667138,
+        "q25": 0.6163789000129327,
+        "q75": 0.7413394000614062
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.046875,
+        "q25": 0.03125,
+        "q75": 0.046875
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prsamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "diverged_best_retained": 3,
+        "best_iterate_retained": 1,
+        "max_iter_reached": 1
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 1,
+      "numerically_diverged": 3,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 1,
+      "phase_nmse_recovery_fraction": 0.2,
+      "phase_nmse": {
+        "median": 0.07016473943549927,
+        "q25": 0.01607121537882647,
+        "q75": 0.15536509548775626
+      },
+      "solve_cpu_seconds": {
+        "median": 6.359375,
+        "q25": 4.140625,
+        "q75": 13.5
+      },
+      "solve_wall_seconds": {
+        "median": 6.381164300022647,
+        "q25": 4.134451300022192,
+        "q75": 13.510128800058737
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.65625,
+        "q25": 0.59375,
+        "q75": 0.671875
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.109375,
+        "q25": 0.09375,
+        "q75": 0.109375
+      },
+      "iterations": {
+        "median": 22.0,
+        "q25": 14.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prsamp",
+      "variance_policy": "training_energy",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "diverged_best_retained": 2,
+        "best_iterate_retained": 1,
+        "max_iter_reached": 2
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 2,
+      "numerically_diverged": 2,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 3,
+      "phase_nmse_recovery_fraction": 0.6,
+      "phase_nmse": {
+        "median": 4.447001292174381e-05,
+        "q25": 4.401931773386964e-05,
+        "q75": 0.5856933924487638
+      },
+      "solve_cpu_seconds": {
+        "median": 13.671875,
+        "q25": 4.03125,
+        "q75": 15.578125
+      },
+      "solve_wall_seconds": {
+        "median": 13.710944100050256,
+        "q25": 4.036404200014658,
+        "q75": 18.308942300034687
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.640625,
+        "q25": 0.625,
+        "q75": 0.671875
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.125,
+        "q25": 0.109375,
+        "q75": 0.140625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 11.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prvamp",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "fixed_point_tolerance": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 2.003547835062293e-14,
+        "q25": 1.7841624686622807e-14,
+        "q75": 2.6021228559141002e-14
+      },
+      "solve_cpu_seconds": {
+        "median": 0.203125,
+        "q25": 0.1875,
+        "q75": 0.203125
+      },
+      "solve_wall_seconds": {
+        "median": 0.19474299997091293,
+        "q25": 0.1909178999485448,
+        "q75": 0.208213199977763
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.484375,
+        "q25": 0.421875,
+        "q75": 0.484375
+      },
+      "iterations": {
+        "median": 32.0,
+        "q25": 31.0,
+        "q75": 33.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prvamp",
+      "variance_policy": "training_energy",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 3.370196256497372e-05,
+        "q25": 3.341340306799798e-05,
+        "q75": 3.37612107137501e-05
+      },
+      "solve_cpu_seconds": {
+        "median": 0.34375,
+        "q25": 0.328125,
+        "q75": 0.359375
+      },
+      "solve_wall_seconds": {
+        "median": 0.35643510008230805,
+        "q25": 0.33402680000290275,
+        "q75": 0.37632100004702806
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.5,
+        "q25": 0.46875,
+        "q75": 0.53125
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prvbem",
+      "variance_policy": "oracle",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.4336194681231008e-06,
+        "q25": 6.83427004226052e-08,
+        "q75": 0.00019209739331676331
+      },
+      "solve_cpu_seconds": {
+        "median": 0.6875,
+        "q25": 0.640625,
+        "q75": 0.6875
+      },
+      "solve_wall_seconds": {
+        "median": 0.677320700022392,
+        "q25": 0.6429435999598354,
+        "q75": 0.6941085000289604
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.125,
+        "q25": 0.09375,
+        "q75": 0.125
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "prvbem",
+      "variance_policy": "training_energy",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 2.9093602483484632e-05,
+        "q25": 2.8960984163356815e-05,
+        "q75": 0.0001451208995424866
+      },
+      "solve_cpu_seconds": {
+        "median": 0.6875,
+        "q25": 0.65625,
+        "q75": 0.71875
+      },
+      "solve_wall_seconds": {
+        "median": 0.7253788999514654,
+        "q25": 0.7221309000160545,
+        "q75": 0.8046116000041366
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.0
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.125,
+        "q25": 0.109375,
+        "q75": 0.140625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "wf50",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 0,
+      "statuses": {
+        "max_iter_reached": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 0,
+      "phase_nmse_recovery_fraction": 0.0,
+      "phase_nmse": {
+        "median": 0.01073951734989944,
+        "q25": 0.010505424707688301,
+        "q75": 0.011361216846384806
+      },
+      "solve_cpu_seconds": {
+        "median": 0.46875,
+        "q25": 0.453125,
+        "q75": 0.5
+      },
+      "solve_wall_seconds": {
+        "median": 0.47616419999394566,
+        "q25": 0.4472891000332311,
+        "q75": 0.49843000003602356
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.234375,
+        "q25": 0.21875,
+        "q75": 0.265625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 50.0,
+        "q25": 50.0,
+        "q75": 50.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    },
+    {
+      "study": "ratio_gaussian_12",
+      "method": "wf500",
+      "variance_policy": "none",
+      "attempted": 5,
+      "recorded": 5,
+      "finite": 5,
+      "converged": 5,
+      "statuses": {
+        "converged": 5
+      },
+      "finite_coverage": 1.0,
+      "unrecorded": 0,
+      "metric_population": "finite recorded estimates; recovery fractions include all planned trials",
+      "budget_limited": 0,
+      "warm_start_returned": 0,
+      "numerically_diverged": 0,
+      "recovery_nmse_threshold": 0.01,
+      "phase_nmse_recovered": 5,
+      "phase_nmse_recovery_fraction": 1.0,
+      "phase_nmse": {
+        "median": 1.4149443658919422e-15,
+        "q25": 1.380005368001698e-15,
+        "q75": 1.4357647549833823e-15
+      },
+      "solve_cpu_seconds": {
+        "median": 1.703125,
+        "q25": 1.6875,
+        "q75": 1.71875
+      },
+      "solve_wall_seconds": {
+        "median": 1.7039456999627873,
+        "q25": 1.6880520000122488,
+        "q75": 1.7201943000545725
+      },
+      "initialization_cpu_seconds": {
+        "median": 0.234375,
+        "q25": 0.21875,
+        "q75": 0.265625
+      },
+      "prepare_cpu_seconds": {
+        "median": 0.0,
+        "q25": 0.0,
+        "q75": 0.015625
+      },
+      "iterations": {
+        "median": 315.0,
+        "q25": 311.0,
+        "q75": 316.0
+      },
+      "max_worker_peak_rss_bytes": 135790592
+    }
+  ],
+  "rice": [],
+  "completion": {
+    "simulation": {
+      "attempted": 200,
+      "recorded": 200,
+      "finite": 183
+    },
+    "rice": {
+      "attempted": 0,
+      "recorded": 0,
+      "finite": 0
+    }
+  }
+}

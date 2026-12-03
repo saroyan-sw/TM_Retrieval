@@ -1,0 +1,8 @@
+{
+  "implementation": "operator",
+  "seed": 20261124,
+  "spectral_iterations": 50,
+  "anchor_policy": "real_rank_two",
+  "max_iter": 1000,
+  "solver_time_limit_seconds": 14400
+}

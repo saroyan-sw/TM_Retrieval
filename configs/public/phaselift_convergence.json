@@ -1,0 +1,7 @@
+{
+  "implementation": "operator",
+  "max_iter": 1000,
+  "regularization_fraction": 0.00001,
+  "backtracking": true,
+  "solver_time_limit_seconds": 14400
+}

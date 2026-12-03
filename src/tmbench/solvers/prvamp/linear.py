@@ -44,6 +44,16 @@ class SVDLinear:
     def forward(self, x):
         return matvec(self.phi, x)
 
+    def pseudoinverse(self, y, rcond=1e-12):
+        """Apply the Moore-Penrose inverse without another SVD or dense inverse."""
+        if not 0 <= rcond < 1:
+            raise ValueError('rcond must be in [0, 1)')
+        weights = np.divide(1., self.s, out=np.zeros_like(self.s),
+                            where=self.s > rcond*self.s[0])
+        projected = matvec(self.Uh, y)
+        return matvec(self.V, weights*projected if projected.ndim == 1
+                      else weights[:, None]*projected)
+
     def solve(self, r2, gamma2, p2, tau2):
         gamma2 = positive_scalar(gamma2, "gamma2")
         tau2 = positive_scalar(tau2, "tau2")
@@ -77,3 +87,26 @@ class SVDLinear:
         precision = gamma2 * np.eye(self.N) + tau2 * self.phi.conj().T @ self.phi
         Cx = np.linalg.solve(precision, np.eye(self.N))
         return Cx, self.phi @ Cx @ self.phi.conj().T
+
+    def solve_many(self, r2, gamma2, p2, tau2):
+        """Independent columns with separate precisions and one shared SVD."""
+        r2,p2=np.asarray(r2,complex),np.asarray(p2,complex)
+        if r2.ndim!=2 or r2.shape[0]!=self.N or p2.shape!=(self.P,r2.shape[1]):
+            raise ValueError('Invalid batched message shapes')
+        gamma2=np.broadcast_to(np.asarray(gamma2,float),(r2.shape[1],))
+        tau2=np.broadcast_to(np.asarray(tau2,float),(r2.shape[1],))
+        if (not all(np.isfinite(v).all() for v in (r2,p2,gamma2,tau2))
+                or np.any(gamma2<=0) or np.any(tau2<=0)):
+            raise ValueError('Finite centers and positive precisions required')
+        d=gamma2+tau2*self.s[:,None]**2
+        r_rotated=matvec(self.Vh,r2)
+        p_rotated=matvec(self.Uh,p2)
+        rotated=(gamma2*r_rotated+tau2*self.s[:,None]*p_rotated)/d
+        x=matvec(self.V,rotated)
+        missing=self.N-self.s.size
+        if missing:
+            x+=r2-matvec(self.V,r_rotated)
+        z=matvec(self.U,self.s[:,None]*rotated)
+        vx=(np.sum(1/d,axis=0)+missing/gamma2)/self.N
+        vz=np.sum(self.s[:,None]**2/d,axis=0)/self.P
+        return LinearEstimate(x,z,vx,vz,gamma2*vx,tau2*vz)

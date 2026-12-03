@@ -82,6 +82,8 @@ def fit_rows(train, config, output, method):
                 else:
                     solver = {'prgamp': prgamp, 'prvbem': prvbem}[method]
                     result = solver(design, y, noise, prior, config, seed)
+                if method == 'prvbem' and np.mean(abs(result.z)**2) < 1e-8*energy:
+                    raise FloatingPointError('Collapsed VBEM posterior; estimate is not usable')
                 estimate_file = f'row_{row}.npz'
                 np.savez(output / estimate_file, A_row=result.x, variance=result.variance, detector_id=row)
                 write_json(output / f'row_{row}_history.json', result.history)

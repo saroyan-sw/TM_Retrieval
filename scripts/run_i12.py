@@ -170,8 +170,10 @@ def run_simulation(case, cfg, output):
             model, costs, error = timed_prepare(family, X)
         previous_family = family
         variances = oracle if policy == 'oracle' else estimated
-        options = dict(simulated=True, max_iter=PAPER_ITERATIONS[method],
-                       cpu_seconds=cfg['simulation_cpu_limit_seconds'])
+        options = dict(simulated=True,
+                       max_iter=cfg.get('iteration_overrides', {}).get(method, PAPER_ITERATIONS[method]),
+                       cpu_seconds=cfg['simulation_cpu_limit_seconds'],
+                       protocol=cfg.get('solver_protocol', 'historical'))
         x, result = attempt(method, model, y, [*seed, 12], variances, options, error)
         record = dict(method=method, variance_policy=policy if method in AMP_METHODS else 'none',
                       **costs, **result, finite=x is not None)
@@ -197,6 +199,11 @@ def make_rice_cache(cfg, output):
         saved = read_json(metadata)
         if hashlib.sha256(cache.read_bytes()).hexdigest() != saved['cache_sha256']:
             raise ValueError('Saved Rice data cache hash mismatch')
+        for key, default in [('rice_training_policy', 'frozen_split'), ('rice_pilot_policy', 'learn_both')]:
+            if saved[key.removeprefix('rice_')] != cfg.get(key, default):
+                raise ValueError('Saved Rice pilot policy differs from requested configuration')
+        if cfg.get('solver_protocol') == 'corrected' and not saved.get('healthy', False):
+            raise ValueError('Cached pilot has not passed the posterior health check')
         return saved
     manifest, policy = read_json(RICE_MANIFEST), read_json(RICE_POLICY)
     start = time.perf_counter()
@@ -242,11 +249,18 @@ def make_rice_cache(cfg, output):
                     [cfg['seed'], detector, 501])
     transferred_prior = (float(np.mean(abs(result.x)**2 + result.variance))
                          if pilot_policy == 'learn_noise_posterior_prior' else result.prior_variance)
+    field_energy_ratio = float(np.mean(abs(result.z)**2)/np.mean(y**2))
+    healthy = (np.isfinite(transferred_prior) and transferred_prior > 0
+               and np.isfinite(result.noise_variance) and result.noise_variance > 0
+               and field_energy_ratio >= 1e-8)
+    if cfg.get('solver_protocol') == 'corrected' and not healthy:
+        raise ValueError('Rice variance pilot collapsed; refusing to transfer its parameters')
     report = dict(detector=detector, estimate_norm=float(np.linalg.norm(result.x)),
                   training_relative_residual=result.history[-1]['relative_amplitude_residual'],
                   initial_noise=noise, initial_prior=prior, noise_variance=result.noise_variance,
                   prior_variance=transferred_prior, vbem_prior_variance=result.prior_variance,
                   pilot_policy=pilot_policy, training_policy=training_policy,
+                  healthy=bool(healthy), predicted_to_observed_energy=field_energy_ratio,
                   status=result.status, iterations=len(result.history),
                   prepare_cpu_seconds=prepare_cpu, pilot_and_preparation_cpu_seconds=time.process_time()-cpu,
                   pilot_and_preparation_wall_seconds=time.perf_counter()-wall, load_wall_seconds=load_seconds,
@@ -286,8 +300,10 @@ def run_rice(family, indices, cfg, output, pilot):
         variances = fixed if method in AMP_METHODS and method != 'prvbem' else local
         options = dict(
             simulated=False,
-            max_iter=PAPER_ITERATIONS[method] if arm == 'nominal' else cfg['rice_matched_max_iterations'],
+            max_iter=cfg.get('iteration_overrides', {}).get(method, PAPER_ITERATIONS[method])
+                     if arm == 'nominal' else cfg['rice_matched_max_iterations'],
             cpu_seconds=cfg[f'rice_{arm}_cpu_limit_seconds'],
+            protocol=cfg.get('solver_protocol', 'historical'),
         )
         setup_error = error if train[2][:, index].all() else 'Unsupported training observation mask'
         seed = [cfg['seed'], detector, 12]
@@ -328,6 +344,7 @@ def run_jobs(jobs, workers, label):
 
 
 def statistics(values):
+    values = [value for value in values if np.isfinite(value)]
     if not values:
         return None
     lo, median, hi = np.quantile(values, [.25, .5, .75])
@@ -338,7 +355,19 @@ def summarize_group(rows, attempted):
     group = dict(attempted=attempted, recorded=len(rows), finite=sum(record['finite'] for record in rows),
                  converged=sum(record['converged'] for record in rows),
                  statuses=dict(Counter(record['status'] for record in rows)))
-    group['finite_coverage'] = group['finite']/attempted
+    group['finite_coverage'] = group['finite']/attempted if attempted else 0.
+    group['unrecorded'] = attempted - len(rows)
+    group['metric_population'] = 'finite recorded estimates; recovery fractions include all planned trials'
+    group['budget_limited'] = sum(str(record['status']).startswith('timed_out') for record in rows)
+    group['warm_start_returned'] = sum(record.get('best_iteration') == 0 and record['finite'] for record in rows)
+    group['numerically_diverged'] = sum(str(record['status']).startswith('diverged') for record in rows)
+    group['recovery_nmse_threshold'] = .01
+    for key in ('phase_nmse', 'phase_conjugation_nmse'):
+        successes = sum(record.get(key) is not None and np.isfinite(record[key])
+                        and record[key] <= .01 for record in rows)
+        if any(key in record for record in rows):
+            group[f'{key}_recovered'] = successes
+            group[f'{key}_recovery_fraction'] = successes/attempted if attempted else 0.
     fields = ('phase_nmse', 'phase_conjugation_nmse', 'solve_cpu_seconds', 'solve_wall_seconds',
               'initialization_cpu_seconds', 'prepare_cpu_seconds', 'constraint_violation', 'iterations')
     for key in fields:
@@ -369,7 +398,7 @@ def summarize(cfg, output, destination=None, trials_archive=None):
         (arm, method): len(read_json(RICE_POLICY)['detector_ids'])
         for arm in ('nominal', 'matched') for method in (
             cfg.get('rice_methods', METHODS) if arm == 'nominal' else cfg.get('rice_matched_methods', MATCHED))
-    }
+    } if cfg.get('rice_enabled', True) else {}
     if cfg.get('simulation_enabled', True):
         for suite in ('figures', 'timing'):
             for case in cases(cfg, suite):
@@ -442,6 +471,8 @@ def simulation_jobs(cfg, suite, output):
 
 
 def rice_jobs(cfg, output):
+    if not cfg.get('rice_enabled', True):
+        return []
     pilot = make_rice_cache(cfg, output)
     detectors = len(pilot['source_policy']['detector_ids'])
     chunk = cfg['rice_detector_chunk_size']
@@ -458,7 +489,7 @@ def rice_jobs(cfg, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('all', 'figures', 'rice', 'timing', 'report'))
-    parser.add_argument('--config', type=Path, default=Path('configs/benchmarks/iccp2017_i12.json'))
+    parser.add_argument('--config', type=Path, default=Path('configs/benchmarks/iccp2017_corrected.json'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--workers', type=int, default=1)
     parser.add_argument('--summary', type=Path)

@@ -57,6 +57,7 @@ class PhaseLift:
                 f'{self.P} patterns and {self.N} modes exceed the dense PhaseLift '
                 f'limits of {MAX_PATTERNS} patterns and {MAX_MODES} modes',
             )
+        self.real_probes = not np.iscomplexobj(X) or not np.any(np.asarray(X).imag)
         self.X = np.asarray(X, dtype=complex)
         if not np.isfinite(self.X).all() or not np.any(self.X):
             raise ValueError('X must have finite entries and nonzero probe energy')
@@ -136,6 +137,13 @@ class PhaseLift:
         if largest <= 0:
             return PhaseLiftResult('rank_zero', diagnostics)
         x = np.sqrt(largest) * eigenvectors[:, -1]
+        if self.real_probes and self.N > 1:
+            # A real design identifies Re(x x.H), whose two factors encode
+            # the real and imaginary components. A rank-one truncation loses
+            # valid signal energy even for an exactly feasible lifted fit.
+            real_values, real_vectors = np.linalg.eigh(lifted.real)
+            x = (np.sqrt(max(real_values[-1], 0))*real_vectors[:, -1]
+                 + 1j*np.sqrt(max(real_values[-2], 0))*real_vectors[:, -2])
         diagnostics.update(
             leading_positive_trace_fraction=largest / float(np.maximum(eigenvalues, 0).sum()),
             rank1_intensity_residual_norm=float(np.linalg.norm(np.abs(self.X @ x)**2 - I)),
@@ -150,6 +158,7 @@ class OperatorPhaseLiftConfig:
     solver_time_limit_seconds: float = 120.
     solver_tolerance: float = 1e-6
     rank_rtol: float = 1e-4
+    backtracking: bool = False
 
     def __post_init__(self):
         if type(self.max_iter) is not int or self.max_iter < 1:
@@ -223,18 +232,31 @@ class OperatorPhaseLift:
         status = 'max_iter_reached'
 
         for iteration in range(1, cfg.max_iter + 1):
-            gradient = self.adjoint(self.forward(extrapolated)) - adjoint_target
-            candidate = extrapolated - step * gradient
-            eigenvalues, eigenvectors = eigh(candidate)
-            eigenvalues = np.maximum(eigenvalues - step * penalty, 0.)
-            positive = eigenvalues > 0
-            basis = eigenvectors[:, positive]
-            updated = (basis * eigenvalues[positive]) @ basis.conj().T
-            change = float(np.linalg.norm(updated - extrapolated) / max(np.linalg.norm(updated), 1e-15))
+            residual = self.forward(extrapolated) - target
+            gradient = self.adjoint(residual)
+            if cfg.backtracking:
+                step *= 2
+            for backtracks in range(40):
+                candidate = extrapolated - step * gradient
+                eigenvalues, eigenvectors = eigh(candidate)
+                eigenvalues = np.maximum(eigenvalues - step * penalty, 0.)
+                positive = eigenvalues > 0
+                basis = eigenvectors[:, positive]
+                updated = (basis * eigenvalues[positive]) @ basis.conj().T
+                delta = updated - extrapolated
+                difference = self.forward(delta) if cfg.backtracking else None
+                # Quadratic loss majorization, evaluated without cancellation.
+                if not cfg.backtracking or np.vdot(difference, difference).real <= np.vdot(delta, delta).real/step*(1+1e-12):
+                    break
+                step *= .5
+            else:
+                raise FloatingPointError('PhaseLift line search failed')
+            change = float(np.linalg.norm(delta) / max(np.linalg.norm(updated), 1e-15))
+            stationarity = float(np.linalg.norm(delta)/step/max(np.linalg.norm(adjoint_target), 1e-30))
             next_momentum = (1 + np.sqrt(1 + 4 * momentum**2)) / 2
             extrapolated = updated + ((momentum - 1) / next_momentum) * (updated - estimate)
             estimate, momentum = updated, next_momentum
-            if change <= cfg.solver_tolerance:
+            if (stationarity if cfg.backtracking else change) <= cfg.solver_tolerance:
                 status = 'converged'
                 break
             if ((stop is not None and stop())
@@ -248,6 +270,8 @@ class OperatorPhaseLift:
         diagnostics = dict(backend=self.backend, backend_status=status, backend_iterations=iteration,
                            backend_solve_seconds=time.perf_counter() - start, intensity_scale=scale,
                            trace_penalty=penalty * scale, relative_proximal_step=change,
+                           relative_stationarity=stationarity, step_size=step,
+                           backtracking=cfg.backtracking,
                            lifted_trace=float(eigenvalues.sum()),
                            numerical_rank=int(np.count_nonzero(eigenvalues > largest * cfg.rank_rtol)))
         if largest <= 0:

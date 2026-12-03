@@ -14,12 +14,12 @@ import numpy as np
 DEFAULT_CONFIGS = {
     'prvamp': 'prvamp_i02_damped.json',
     'prgamp': 'prgamp_i04.json',
-    'prvbem': 'prvbem_i05.json',
+    'prvbem': 'prvbem_noise_only.json',
     'prsamp': 'prsamp_i06_fixed_variance.json',
     'gs': 'gs_i07_50.json',
-    'wf': 'wf_i08_original.json',
-    'phaselift': 'phaselift_operator.json',
-    'phasemax': 'phasemax_operator.json',
+    'wf': 'wf_normalized.json',
+    'phaselift': 'phaselift_convergence.json',
+    'phasemax': 'phasemax_convergence.json',
 }
 
 
