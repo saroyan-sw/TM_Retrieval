@@ -1,0 +1,43 @@
+{
+  "setup_id": "meadowlark870_alkeria",
+  "notes": "Ported from tm_engineering/configs/config4.json (2026-11-26). Run commands from the repository root; relative paths resolve against it.",
+  "paths": {
+    "blink_c_wrapper_path": "vendor/meadowlark_pcie_870/Blink_C_wrapper.dll",
+    "LUT_path": "C:/Program Files/Meadowlark Optics/Blink Plus/LUT Files/slm6914_at532.lut"
+  },
+  "camera": {
+    "camera": 0,
+    "image_size_x": 96,
+    "image_size_y": 96,
+    "image_start_x": 1136,
+    "image_start_y": 932,
+    "video_mode": 1,
+    "color_coding": "raw8bit",
+    "ADCResolution": 8,
+    "digital_gain": 1024,
+    "shutter": 2500,
+    "frame_rate": 800,
+    "trigger": true,
+    "external_input": 1,
+    "debounce_time": 0,
+    "detect_external_input_edge": true,
+    "delay": 3000
+  },
+  "slm": {
+    "sdk_api": "blink_pcie_870",
+    "height": 1024,
+    "width": 1024,
+    "board_number": 1,
+    "timeout_ms": 5000,
+    "trigger": true,
+    "wait_for_trigger": 0,
+    "flip_immediate": false,
+    "output_pulse_image_flip": 1,
+    "output_pulse_image_refresh": 0,
+    "bit_depth": 12,
+    "is_nematic_type": 1,
+    "RAM_write_enable": 1,
+    "use_GPU": 0,
+    "max_transients": 20
+  }
+}

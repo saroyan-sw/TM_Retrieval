@@ -7,6 +7,8 @@ from pathlib import Path
 
 DEFAULT_MANIFEST = Path("data/manifests/rice_phase_slm_40x40.json")
 DEFAULT_DATA_DIR = Path("data/raw/phase_slm_40x40")
+DEFAULT_HARDWARE = Path("configs/hardware/meadowlark870_alkeria.json")
+DEFAULT_PROTOCOL = Path("configs/acquisition/random_phase_64.json")
 
 
 def check_files(manifest_path: Path, data_dir: Path) -> int:
@@ -51,7 +53,42 @@ def main() -> int:
     inspect.add_argument(
         "--report", type=Path, default=Path("runs/rice_phase_slm_40x40/inspection.json")
     )
+    acquire = commands.add_parser(
+        "acquire", help="Capture calibration probes on the lab SLM + camera setup"
+    )
+    acquire_check = commands.add_parser(
+        "acquire-check", help="Open the lab setup, show one uniform SLM frame and grab one camera frame"
+    )
+    for command in (acquire, acquire_check):
+        command.add_argument("--hardware", type=Path, default=DEFAULT_HARDWARE)
+        command.add_argument("--shutter", type=int, help="Override the camera shutter")
+        command.add_argument("--simulate", action="store_true",
+                             help="Use simulated devices (no hardware needed)")
+    acquire.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
+    target = acquire.add_mutually_exclusive_group(required=True)
+    target.add_argument("--output", type=Path, help="Fresh directory for a new capture")
+    target.add_argument("--resume", type=Path,
+                        help="Continue an unfinished capture in this directory, with its stored "
+                             "hardware and protocol configs")
+    acquire_check.add_argument("--level", type=int, default=0, help="Uniform SLM level 0-255")
+    acquire_check.add_argument("--output", type=Path, help="Optional .npz for the grabbed frame")
+    report = commands.add_parser(
+        "smoke-report", help="Check the quality of a capture folder (smoke test or full run)"
+    )
+    report.add_argument("capture", type=Path, help="Capture output directory")
+    report.add_argument("--full-protocol", type=Path, default=DEFAULT_PROTOCOL,
+                        help="Protocol used to estimate the full-run duration")
     args = parser.parse_args()
+
+    if args.command in ("acquire", "acquire-check"):
+        return acquire_command(args)
+    if args.command == "smoke-report":
+        from tmbench.acquisition.capture import read_json
+        from tmbench.acquisition.report import capture_report, print_report, write_report
+        result = capture_report(args.capture, read_json(args.full_protocol))
+        print_report(result)
+        print(f"  Saved {write_report(result, args.capture)}")
+        return 1 if result["summary"]["FAIL"] else 0
 
     try:
         if args.command == 'fit-prvamp':
@@ -67,6 +104,78 @@ def main() -> int:
     except (OSError, ValueError, KeyError, TypeError, AttributeError, MemoryError) as error:
         detail = str(error) or type(error).__name__
         parser.exit(2, f"Error reading calibration data: {detail}\n")
+
+
+def acquire_command(args) -> int:
+    """Run ``acquire`` or ``acquire-check``; devices are always closed afterwards."""
+    from tmbench.acquisition.capture import (
+        check_setup, layout_for, open_devices, read_json, resume_capture, run_capture,
+        unfinished_stages,
+    )
+
+    resume = getattr(args, "resume", None)
+    if resume is not None:
+        if args.shutter is not None:
+            print("--shutter cannot change when resuming; the stored camera settings are used")
+            return 2
+        stored = read_json(resume / "metadata.json")
+        if not unfinished_stages(resume):
+            print(f"Capture in {resume} is already complete; nothing to resume")
+            return 0
+        hardware, protocol = stored["hardware"], stored["protocol"]
+        print(f"Resuming {resume} with its stored hardware and protocol configs")
+    else:
+        hardware = read_json(args.hardware)
+        if args.shutter is not None:
+            hardware["camera"]["shutter"] = args.shutter
+        if args.command == "acquire":
+            protocol = read_json(args.protocol)
+            if args.output.exists() and any(args.output.iterdir()):
+                print(f"Output {args.output} already exists; choose a fresh directory "
+                      f"or continue it with --resume")
+                return 2
+        else:
+            protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+    layout = layout_for(hardware, protocol)
+    slm, camera = open_devices(hardware, layout, simulate=args.simulate)
+    try:
+        if args.command == "acquire-check":
+            report = check_setup(slm, camera, level=args.level, output=args.output)
+            print(json.dumps({k: v for k, v in report.items() if k != "devices"}, indent=2))
+            return 0
+        if resume is not None:
+            sources = {"resumed": resume, "simulated": args.simulate}
+        else:
+            sources = {"hardware": args.hardware, "protocol": args.protocol,
+                       "simulated": args.simulate}
+
+        def light_switch(on: bool) -> None:
+            if args.simulate:
+                camera.light = on
+                print("Simulated laser " + ("unblocked" if on else "blocked"), flush=True)
+            elif on:
+                input("Dark frames done. UNBLOCK the laser, then press Enter... ")
+            else:
+                input("Dark frames next. BLOCK the laser beam (leave camera, crop and "
+                      "shutter unchanged), then press Enter... ")
+
+        target = resume or args.output
+        hint = f"Continue later with: python -m tmbench acquire --resume {target}"
+        try:
+            if resume is not None:
+                code = resume_capture(resume, slm, camera, sources=sources,
+                                      light_switch=light_switch)
+            else:
+                code = run_capture(hardware, protocol, args.output, slm, camera,
+                                   sources=sources, light_switch=light_switch)
+        except Exception:
+            print(f"Capture stopped with an error (frames so far are saved). {hint}")
+            raise
+        print(f"Capture written to {target}" if code == 0 else f"Capture stopped. {hint}")
+        return code
+    finally:
+        camera.close()
+        slm.close()
 
 
 def inspect_data(manifest_path: Path, data_dir: Path, policy_path: Path, report_path: Path) -> int:

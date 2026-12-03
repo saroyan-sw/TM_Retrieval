@@ -21,6 +21,21 @@ Inspection verifies hashes, decodes signed fields, loads the predetermined 32 de
 
 See [dataset inventory](docs/dataset_inventory.md) for acquisition limitations and [handoff](docs/handoff.md) for checkpoint status.
 
+## Lab acquisition (Meadowlark SLM + Alkeria camera)
+
+`tmbench.acquisition` captures calibration probes on the local phase-SLM
+setup and stores raw camera frames for later readout and fitting:
+
+```powershell
+.\.venv\Scripts\python.exe -m tmbench acquire-check --level 0
+.\.venv\Scripts\python.exe -m tmbench acquire --output runs/lab_random_phase_64_001
+```
+
+Add `--simulate` to run without hardware. Vendor DLLs stay local (see
+[vendor/README.md](vendor/README.md)). See
+[lab acquisition](docs/lab_acquisition.md) for the setup chain, output format,
+readout presets and differences from the legacy code.
+
 ## Fit prVAMP on the fixed public subset
 
 ```powershell
