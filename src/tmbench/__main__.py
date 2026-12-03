@@ -72,10 +72,23 @@ def main() -> int:
                              "hardware and protocol configs")
     acquire_check.add_argument("--level", type=int, default=0, help="Uniform SLM level 0-255")
     acquire_check.add_argument("--output", type=Path, help="Optional .npz for the grabbed frame")
+    report = commands.add_parser(
+        "smoke-report", help="Check the quality of a capture folder (smoke test or full run)"
+    )
+    report.add_argument("capture", type=Path, help="Capture output directory")
+    report.add_argument("--full-protocol", type=Path, default=DEFAULT_PROTOCOL,
+                        help="Protocol used to estimate the full-run duration")
     args = parser.parse_args()
 
     if args.command in ("acquire", "acquire-check"):
         return acquire_command(args)
+    if args.command == "smoke-report":
+        from tmbench.acquisition.capture import read_json
+        from tmbench.acquisition.report import capture_report, print_report, write_report
+        result = capture_report(args.capture, read_json(args.full_protocol))
+        print_report(result)
+        print(f"  Saved {write_report(result, args.capture)}")
+        return 1 if result["summary"]["FAIL"] else 0
 
     try:
         if args.command == 'fit-prvamp':

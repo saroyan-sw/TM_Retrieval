@@ -48,10 +48,14 @@ pipeline only; it says nothing about the optics. `--hardware` and
    --output runs/smoke_001` (about 165 frames). Use it to set the shutter on
    real probe frames (`acquire-check` shows a flat SLM frame, which is not
    representative), to measure the time per frame, and to check the prompts,
-   light check and saving. In `metadata.json`, look for: every stage
-   `complete`, `light_check.passed`, `train.saturated_fraction` near 0,
-   `train.frame_max` around 180-230, `drift.repeat_end.min_correlation`
-   above about 0.95. Repeat with `--shutter N` and a new folder if needed.
+   light check and saving. Then run
+   `smoke-report runs/smoke_001`: it prints every check as PASS / WARN / FAIL
+   (saturation, brightness, speckle contrast, stuck frames, frame interval and
+   full-run estimate, repeat noise, signal-to-noise, frame/probe alignment,
+   drift), saves `report.json` in the folder, and exits with 1 if anything
+   failed. Thresholds are in `THRESHOLDS` in `report.py` and are starting
+   points to tune on real data. Repeat with `--shutter N` and a new folder if
+   needed.
 3. **Full run:** `acquire --shutter N --output runs/lab_random_phase_64_001`.
    Press Enter at the two block/unblock prompts; the rest runs by itself.
 4. **Fit** with an amplitude readout over all pixels and check predictions on

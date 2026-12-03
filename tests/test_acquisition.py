@@ -409,5 +409,59 @@ class ResumeTests(unittest.TestCase):
                 resume_capture(out, slm, camera, progress=False)
 
 
+class ReportTests(unittest.TestCase):
+    def _capture(self, tmp, lag=False, read_noise=1.0):
+        from tmbench.acquisition.report import capture_report
+        hw = CaptureTests._hardware(self)
+        hw["camera"].update(image_size_x=16, image_size_y=16)
+        protocol = json.loads(json.dumps(FULL_PROTOCOL))
+        protocol["repeats"].update(n_probes=4, n_cycles=5)
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+        camera._noise = read_noise
+        if lag:  # camera returns the frame of the previously written pattern
+            grab, held = camera.grab, []
+
+            def lagged():
+                held.append(grab())
+                return held[-2] if len(held) > 1 else held[-1]
+
+            camera.grab = lagged
+
+        def light_switch(on):
+            camera.light = on
+
+        out = Path(tmp) / ("lag" if lag else "ok")
+        try:
+            run_capture(hw, protocol, out, slm, camera, progress=False,
+                        light_switch=light_switch)
+        except RuntimeError:
+            pass  # a lagging camera can also fail the light check; report anyway
+        return {c["name"]: c for c in capture_report(out, protocol)["checks"]}
+
+    def test_good_capture_passes(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            checks = self._capture(tmp)
+        for name in ("Stages complete", "Light check", "Stuck frames",
+                     "Frame/probe alignment", "Drift (repeat_end)"):
+            self.assertEqual(checks[name]["status"], "PASS", (name, checks[name]))
+        self.assertEqual(checks["Frame/probe alignment"]["value"], "lag 0")
+        self.assertIn(checks["Signal-to-noise"]["status"], ("PASS", "WARN"))
+        self.assertIn("min", checks["Full-run estimate"]["value"])
+
+    def test_lagging_camera_is_caught(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            checks = self._capture(tmp, lag=True)
+        self.assertEqual(checks["Frame/probe alignment"]["status"], "FAIL")
+        self.assertEqual(checks["Frame/probe alignment"]["value"], "lag 1")
+
+    def test_periodic_order_is_undecidable(self):
+        from tmbench.acquisition.report import frame_lag
+        rng = np.random.default_rng(0)
+        probes = rng.normal(size=(3, 50))
+        index = np.tile(np.arange(3), 6)
+        frames = probes[index] + 0.01 * rng.normal(size=(18, 50))
+        self.assertTrue(frame_lag(frames, index)["periodic_order"])
+
+
 if __name__ == "__main__":
     unittest.main()
