@@ -15,6 +15,12 @@ state of 2026-11-26/27). That folder was only read, never modified.
 3. `Write_image` + `ImageWriteComplete`. The SLM's output pulse on image flip
    triggers the camera (external input 1, 3000 delay).
 4. The Alkeria camera returns one raw 8-bit 96x96 crop per probe.
+5. An Arduino (CH340 USB-serial, COM3, found automatically) drives the laser's
+   TTL input from pin 8: `b'1'` on, `b'0'` off. The capture switches the laser
+   off for the dark frames and back on afterwards (`laser` section of the
+   hardware config, `acquisition/laser.py`). The port is opened with DTR held
+   low so the Arduino is not reset (its firmware sets the pin LOW, laser off,
+   at boot), and every program that opens it switches the laser on first.
 
 The first `warmup_frames` (2) probes of each split are shown and grabbed
 again before the stored sequence, as in the legacy code.
@@ -28,7 +34,12 @@ with `--system-site-packages` so `alkusb3` is visible):
 .\.venv\Scripts\python.exe -m tmbench acquire-check --level 0
 .\.venv\Scripts\python.exe -m tmbench acquire --output runs/lab_random_phase_64_001
 .\.venv\Scripts\python.exe -m tmbench acquire --resume runs/lab_random_phase_64_001
+.\.venv\Scripts\python.exe -m tmbench laser on      # or off
 ```
+
+`acquire` and `acquire-check` switch the laser on when they start (and wait
+`settle_on_s`), and leave it on when they finish or stop. `--manual-laser`
+falls back to block/unblock prompts, e.g. if the Arduino is unplugged.
 
 `acquire-check` shows a uniform level with the 0/128 column grating (the
 `pattern.bias_level` of `--protocol`, 2 px period) so the light goes to the
@@ -48,11 +59,15 @@ SLM and camera with the project's drivers instead of the vendor apps: grating vs
 grating (pinhole check), shutter sweep, live view, probe patterns with repeatability,
 polarization channels and timing. Start it with
 `.\.venv\Scripts\python.exe -m jupyter lab`, close the Blink and Alkeria apps first,
-and run its last cell (close devices) before using `acquire`.
+and run its last cell (close devices) before using `acquire`. Only one program
+can hold the laser's COM port at a time, too. Its section 3 switches the laser
+off and on while grabbing frames and measures how long the laser takes to
+recover full power: if that is longer than `settle_on_s` (5 s), raise it in the
+hardware config.
 
 [`notebooks/smoke_test.ipynb`](../notebooks/smoke_test.ipynb) runs the smoke
-capture once per shutter value (default 1500, 2000, 2500; block/unblock prompts
-appear as input boxes), shows each run's checklist and figures (example frame,
+capture once per shutter value (default 1500, 2000, 2500; the laser is switched
+off and on by code for the dark frames), shows each run's checklist and figures (example frame,
 saturation map, histogram vs ideal speckle, signal-to-noise map, noise vs
 brightness, frame mean over time), compares the shutters and recommends one.
 Captures are saved under `runs/smoke_<timestamp>/shutter_<N>/`.
@@ -84,8 +99,9 @@ repeat probes at the start vs the end (drift), and loads train/test as the fit w
    failed. Thresholds are in `THRESHOLDS` in `report.py` and are starting
    points to tune on real data. Repeat with `--shutter N` and a new folder if
    needed.
-3. **Full run:** `acquire --shutter N --output runs/lab_random_phase_64_001`.
-   Press Enter at the two block/unblock prompts; the rest runs by itself.
+3. **Full run:** `acquire --shutter N --output runs/lab_random_phase_64_002`
+   (or `notebooks/full_run.ipynb`). It runs by itself, including switching the
+   laser for the dark frames, so nothing on the table is touched.
 4. **Fit** with an amplitude readout over all pixels and check predictions on
    the test probes.
 
@@ -94,12 +110,13 @@ repeat probes at the start vs the end (drift), and loads train/test as the fit w
 Stages run in this order (dark and repeats only if the protocol has
 `dark` / `repeats` sections; `random_phase_64` has both):
 
-1. `dark`: the operator is prompted to **block** the laser; 50 frames are
-   grabbed while the SLM shows one fixed check probe. Then the operator is
-   prompted to **unblock**, and the same probe is grabbed again. The run stops
-   unless the lit frame mean exceeds the dark mean by at least
-   `max(min_signal_counts, lit/2)`. This catches a laser that was never
-   blocked or never unblocked.
+1. `dark`: the laser is switched **off** (waiting `settle_off_s`); 50 frames
+   are grabbed while the SLM shows one fixed check probe. Then the laser is
+   switched back **on** (waiting `settle_on_s`), and the same probe is grabbed
+   again. The run stops unless the lit frame mean exceeds the dark mean by at
+   least `max(min_signal_counts, lit/2)`. This catches a laser that did not
+   switch, and a beam that no longer reaches the camera. If the dark stage is
+   interrupted or fails, the laser is switched back on.
 2. `repeat_start`: 5 fixed probes, cycled 20 times (measurement noise).
 3. `train`, `test`: random probes.
 4. `repeat_end`: the same 5 probes again (drift over the run).
@@ -137,7 +154,7 @@ current config), so the readout below can be chosen after capture.
 - **Resume** with `acquire --resume <dir>`, later the same day or on another
   day. It uses the stored hardware and protocol (no `--shutter`), and refuses a
   camera that gives a different frame size or bit depth. Before continuing, it
-  takes new dark frames (`dark_s1`, prompting block/unblock again) and shows
+  takes new dark frames (`dark_s1`, switching the laser again) and shows
   the repeat probes again (`repeat_s1`). Then it continues the unfinished stage
   from its last saved frame and runs the remaining stages. The probes are
   regenerated from the same seeds, so the sequence is the same as an
