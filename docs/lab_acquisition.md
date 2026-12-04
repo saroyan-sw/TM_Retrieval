@@ -41,6 +41,15 @@ on software stand-ins (`simulate.py`) without hardware. Use it to check the
 pipeline only; it says nothing about the optics. `--hardware` and
 `--protocol` select other configs.
 
+## Quick checks in Jupyter
+
+[`notebooks/lab_quick_check.ipynb`](../notebooks/lab_quick_check.ipynb) checks the
+SLM and camera with the project's drivers instead of the vendor apps: grating vs no
+grating (pinhole check), shutter sweep, live view, probe patterns with repeatability,
+polarization channels and timing. Start it with
+`.\.venv\Scripts\python.exe -m jupyter lab`, close the Blink and Alkeria apps first,
+and run its last cell (close devices) before using `acquire`.
+
 ## Experiment procedure
 
 0. **Prepare the setup.** Switch on the laser and the SLM at least 30 minutes
