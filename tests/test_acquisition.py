@@ -484,6 +484,17 @@ class ReportTests(unittest.TestCase):
         self.assertIn(checks["Signal-to-noise"]["status"], ("PASS", "WARN"))
         self.assertIn("min", checks["Full-run estimate"]["value"])
 
+    def test_diagnostics_match_report(self):
+        from tmbench.acquisition.report import capture_diagnostics
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            checks = self._capture(tmp)
+            diag = capture_diagnostics(Path(tmp) / "ok")
+        self.assertEqual(diag["snr_map"].shape, (8, 8))  # 0-degree channel of 16x16
+        snr = float(checks["Signal-to-noise"]["value"].split()[0])
+        self.assertAlmostEqual(float(np.median(diag["snr_map"])), snr, places=1)
+        self.assertEqual(diag["lag"]["lag"], 0)
+        self.assertEqual(diag["saturation_map"].shape, (16, 16))
+
     def test_lagging_camera_is_caught(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             checks = self._capture(tmp, lag=True)

@@ -99,6 +99,66 @@ def frame_lag(frames: np.ndarray, probe_index: np.ndarray, max_lag: int = 2) -> 
     return {"lag": best, "scores": scores, "periodic_order": bool(periodic)}
 
 
+def repeat_noise_var(images: np.ndarray, probe_index: np.ndarray) -> np.ndarray | None:
+    """Per-pixel noise variance pooled over repeats of each fixed probe."""
+    residuals = [images[probe_index == p] - images[probe_index == p].mean(axis=0)
+                 for p in np.unique(probe_index) if (probe_index == p).sum() >= 2]
+    if not residuals:
+        return None
+    counts = [len(r) for r in residuals]
+    return sum((r ** 2).sum(axis=0) for r in residuals) / (sum(counts) - len(counts))
+
+
+def capture_diagnostics(path: Path) -> dict:
+    """Arrays behind the report's numbers, for plotting (e.g. in the smoke-test notebook).
+
+    Image maps use the 0-degree channel with the dark mean subtracted, except
+    ``saturation_map`` and ``example_frame``, which are raw camera pixels.
+    Missing stages give None.
+    """
+    path = Path(path)
+    meta = read_json(path / "metadata.json")
+    splits = meta["splits"]
+    top = 2 ** meta["devices"]["camera"]["bit_depth"] - 1
+
+    def stage(name):
+        if splits.get(name, {}).get("n_completed", 0) == 0:
+            return None
+        return load_capture(path, name, "raw_intensity")
+
+    out = {"top": top, "shutter": meta["hardware"]["camera"]["shutter"],
+           "drift": meta.get("drift") or {}}
+    dark = stage("dark")
+    dark_mean = polarization_channel(dark["frames"], "0").mean(axis=0) if dark else None
+    out["dark_frame_means"] = dark["frames"].reshape(len(dark["frames"]), -1).mean(axis=1)         if dark else None
+
+    train = stage("train")
+    if train is not None:
+        frames = train["frames"]
+        out["example_frame"] = frames[len(frames) // 2]
+        out["saturation_map"] = (frames >= top).mean(axis=0)
+        out["histogram_values"] = frames.ravel()
+        out["frame_means"] = frames.reshape(len(frames), -1).mean(axis=1)
+        out["frame_interval_ms"] = np.diff(train["timestamp_unix"]) * 1000
+        images = _channel(frames, dark_mean)
+        out["signal_var"] = images.var(axis=0)
+        out["mean_map"] = images.mean(axis=0)
+
+    start = stage("repeat_start")
+    if start is not None:
+        rep = _channel(start["frames"], dark_mean)
+        idx = start["probe_index"]
+        out["noise_var"] = repeat_noise_var(rep, idx)
+        out["repeat_means"] = np.stack([rep[idx == p].mean(axis=0) for p in np.unique(idx)])
+        out["repeat_stds"] = np.stack([rep[idx == p].std(axis=0, ddof=1)
+                                       for p in np.unique(idx) if (idx == p).sum() >= 2])
+        out["lag"] = frame_lag(start["frames"], idx)
+        if train is not None and out["noise_var"] is not None:
+            out["snr_map"] = ((out["signal_var"] - out["noise_var"])
+                              / np.maximum(out["noise_var"], 1e-12))
+    return out
+
+
 def planned_frames(protocol: dict, hardware: dict) -> int:
     """Frames a protocol grabs, including warm-ups and the light check."""
     stages = _stages(protocol, layout_for(hardware, protocol))
@@ -209,11 +269,8 @@ def capture_report(path: Path, full_protocol: dict | None = None) -> dict:
     else:
         rep = _channel(start["frames"], dark_mean)
         idx = start["probe_index"]
-        residuals = [rep[idx == p] - rep[idx == p].mean(axis=0)
-                     for p in np.unique(idx) if (idx == p).sum() >= 2]
-        if residuals:
-            counts = [len(r) for r in residuals]
-            noise_var = sum((r ** 2).sum(axis=0) for r in residuals) / (sum(counts) - len(counts))
+        noise_var = repeat_noise_var(rep, idx)
+        if noise_var is not None:
             noise_std = float(np.median(np.sqrt(noise_var)))
             add("Repeat noise", INFO, f"{noise_std:.2f} counts (median pixel std)",
                 "spread of the same probe shown again")
