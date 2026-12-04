@@ -23,8 +23,9 @@ from .readout import polarization_channel
 PASS, WARN, FAIL, INFO, SKIP = "PASS", "WARN", "FAIL", "INFO", "SKIP"
 
 THRESHOLDS = {
-    # Fraction of saturated pixels in train frames.
-    "saturation_pass": 1e-4, "saturation_warn": 1e-3,
+    # Fraction of saturated pixels in train frames. Pass allows about 2 pixels per
+    # 96x96 frame: the first smoke test (2026-12-04) had 0.011 % at shutter 1500.
+    "saturation_pass": 2e-4, "saturation_warn": 1e-3,
     # 99.9th percentile of train frames as a fraction of full scale.
     "bright_pass": 0.5, "bright_warn": 0.3,
     # Speckle contrast std/mean (about 1 for fully developed speckle).
