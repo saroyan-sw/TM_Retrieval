@@ -30,6 +30,18 @@ def random_levels(n_patterns: int, n_modes: int, max_level: int, seed: int) -> n
     return rng.integers(0, max_level, size=(n_patterns, n_modes), dtype=np.uint8)
 
 
+def grating_frame(shape: tuple[int, int], level: int, bias_level: int = 128) -> np.ndarray:
+    """Uniform ``level`` plus the bias grating on every other column (from column 0).
+
+    Same convention as ``MacropixelLayout``: columns 0, 2, 4, ... get
+    ``level + bias_level`` (mod 256), the others ``level``. With bias 128 this
+    is the 0/128 grating that sends the light into the first diffraction order.
+    """
+    frame = np.full(shape, level % 256, dtype=np.uint8)
+    frame[:, ::2] = (level + bias_level) % 256
+    return frame
+
+
 def levels_to_field(levels: np.ndarray) -> np.ndarray:
     """Unit-magnitude complex input field for each probe mode."""
     return np.exp(2j * np.pi * np.asarray(levels, dtype=np.float64) / LEVELS_PER_2PI)

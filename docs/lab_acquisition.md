@@ -30,6 +30,12 @@ with `--system-site-packages` so `alkusb3` is visible):
 .\.venv\Scripts\python.exe -m tmbench acquire --resume runs/lab_random_phase_64_001
 ```
 
+`acquire-check` shows a uniform level with the 0/128 column grating (the
+`pattern.bias_level` of `--protocol`, 2 px period) so the light goes to the
+first diffraction order and passes the pinhole, as in every probe.
+`--no-grating` shows the plain level instead; its light stays in the zeroth
+order, which the pinhole should block, so expect a near-dark frame.
+
 `--shutter N` overrides the camera shutter. `--simulate` runs the same code
 on software stand-ins (`simulate.py`) without hardware. Use it to check the
 pipeline only; it says nothing about the optics. `--hardware` and

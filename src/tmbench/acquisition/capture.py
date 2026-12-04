@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 from numpy.lib.format import open_memmap
 
-from .patterns import MacropixelLayout, levels_to_field, random_levels
+from .patterns import MacropixelLayout, grating_frame, levels_to_field, random_levels
 from .readout import PRESETS, ReadoutSpec, detector_signal
 
 FORMAT = "tmbench.lab_capture.v2"
@@ -549,14 +549,24 @@ def load_capture(path: Path, split: str, readout: str | ReadoutSpec = "legacy_no
     }
 
 
-def check_setup(slm, camera, level: int = 0, output: Path | None = None) -> dict:
-    """Show a uniform SLM frame, grab one camera frame and report its statistics."""
-    slm.write(np.full(slm.shape, level, dtype=np.uint8))
+def check_setup(slm, camera, level: int = 0, output: Path | None = None,
+                bias_level: int | None = 128) -> dict:
+    """Show a uniform SLM frame, grab one camera frame and report its statistics.
+
+    By default the 0/128 column grating is added (``bias_level``), as in every
+    probe, so the light reaches the first diffraction order and passes the
+    pinhole. ``bias_level=None`` shows the plain uniform level instead.
+    """
+    if bias_level is None:
+        slm.write(np.full(slm.shape, level, dtype=np.uint8))
+    else:
+        slm.write(grating_frame(slm.shape, level, bias_level))
     camera.grab()  # discard one frame, matching the capture warm-up
     frame = camera.grab()
     top = 2 ** camera.bit_depth - 1
     report = {
         "slm_level": level,
+        "grating_bias_level": bias_level,
         "frame_shape": list(frame.shape),
         "min": int(frame.min()), "max": int(frame.max()), "mean": float(frame.mean()),
         "saturated_fraction": float((frame >= top).mean()),

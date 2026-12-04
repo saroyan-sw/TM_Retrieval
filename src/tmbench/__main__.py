@@ -72,6 +72,11 @@ def main() -> int:
                              "hardware and protocol configs")
     acquire_check.add_argument("--level", type=int, default=0, help="Uniform SLM level 0-255")
     acquire_check.add_argument("--output", type=Path, help="Optional .npz for the grabbed frame")
+    acquire_check.add_argument("--no-grating", action="store_true",
+                               help="Show the plain uniform level, without the 0/128 grating "
+                                    "(its light stays in the zeroth order, blocked by the pinhole)")
+    acquire_check.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL,
+                               help="Protocol whose pattern.bias_level sets the grating level")
     report = commands.add_parser(
         "smoke-report", help="Check the quality of a capture folder (smoke test or full run)"
     )
@@ -140,7 +145,9 @@ def acquire_command(args) -> int:
     slm, camera = open_devices(hardware, layout, simulate=args.simulate)
     try:
         if args.command == "acquire-check":
-            report = check_setup(slm, camera, level=args.level, output=args.output)
+            bias = None if args.no_grating else                 read_json(args.protocol)["pattern"].get("bias_level", 128)
+            report = check_setup(slm, camera, level=args.level, output=args.output,
+                                 bias_level=bias)
             print(json.dumps({k: v for k, v in report.items() if k != "devices"}, indent=2))
             return 0
         if resume is not None:

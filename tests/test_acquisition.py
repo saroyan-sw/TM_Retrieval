@@ -88,6 +88,16 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(frame[0, 0], (200 + 128) % 256)
         self.assertEqual(frame[0, 1], 200)
 
+    def test_grating_frame_matches_layout_convention(self):
+        from tmbench.acquisition.patterns import grating_frame
+        frame = grating_frame((4, 6), 0)
+        np.testing.assert_array_equal(frame[0], [128, 0, 128, 0, 128, 0])
+        np.testing.assert_array_equal(grating_frame((2, 4), 200)[0], [72, 200, 72, 200])
+        # A single full-SLM macropixel with no gap renders the same frame.
+        layout = MacropixelLayout(64, 64, 1, gap_pixels=0)
+        np.testing.assert_array_equal(layout.render(np.array([37], dtype=np.uint8)),
+                                      grating_frame((64, 64), 37))
+
     def test_rejects_gap_larger_than_macropixel(self):
         with self.assertRaises(ValueError):
             MacropixelLayout(64, 64, 64, gap_pixels=8)
@@ -407,6 +417,20 @@ class ResumeTests(unittest.TestCase):
             slm, camera = open_devices(hw, layout_for(hw, PROTOCOL), simulate=True)
             with self.assertRaisesRegex(ValueError, "same camera settings"):
                 resume_capture(out, slm, camera, progress=False)
+
+
+class CheckSetupTests(unittest.TestCase):
+    def test_grating_sends_light_through_the_pinhole(self):
+        from tmbench.acquisition.capture import check_setup
+        hw = CaptureTests._hardware(self)
+        protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+        # The simulator keeps only the first diffraction order, like the pinhole.
+        with_grating = check_setup(slm, camera, level=0)
+        plain = check_setup(slm, camera, level=0, bias_level=None)
+        self.assertEqual(with_grating["grating_bias_level"], 128)
+        self.assertIsNone(plain["grating_bias_level"])
+        self.assertGreater(with_grating["mean"], 10 * max(plain["mean"], 0.1))
 
 
 class ReportTests(unittest.TestCase):
