@@ -558,10 +558,14 @@ def check_setup(slm, camera, level: int = 0, output: Path | None = None,
     pinhole. ``bias_level=None`` shows the plain uniform level instead.
     """
     if bias_level is None:
-        slm.write(np.full(slm.shape, level, dtype=np.uint8))
+        pattern = np.full(slm.shape, level, dtype=np.uint8)
     else:
-        slm.write(grating_frame(slm.shape, level, bias_level))
-    camera.grab()  # discard one frame, matching the capture warm-up
+        pattern = grating_frame(slm.shape, level, bias_level)
+    # In trigger mode every camera frame needs a new SLM write: show the pattern
+    # twice, discard the first frame (as the capture warm-up does), keep the second.
+    slm.write(pattern)
+    camera.grab()
+    slm.write(pattern)
     frame = camera.grab()
     top = 2 ** camera.bit_depth - 1
     report = {

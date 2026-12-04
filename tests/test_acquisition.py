@@ -433,6 +433,18 @@ class CheckSetupTests(unittest.TestCase):
         self.assertGreater(with_grating["mean"], 10 * max(plain["mean"], 0.1))
 
 
+    def test_triggered_camera_needs_a_write_per_frame(self):
+        from tmbench.acquisition.patterns import grating_frame
+        hw = CaptureTests._hardware(self)
+        self.assertTrue(hw["camera"]["trigger"])
+        protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+        slm.write(grating_frame(slm.shape, 0))
+        camera.grab()
+        with self.assertRaisesRegex(RuntimeError, "without a new SLM image"):
+            camera.grab()  # the real camera would hang here
+
+
 class ReportTests(unittest.TestCase):
     def _capture(self, tmp, lag=False, read_noise=1.0):
         from tmbench.acquisition.report import capture_report
