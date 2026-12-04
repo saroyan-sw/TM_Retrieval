@@ -50,6 +50,13 @@ polarization channels and timing. Start it with
 `.\.venv\Scripts\python.exe -m jupyter lab`, close the Blink and Alkeria apps first,
 and run its last cell (close devices) before using `acquire`.
 
+[`notebooks/smoke_test.ipynb`](../notebooks/smoke_test.ipynb) runs the smoke
+capture once per shutter value (default 1500, 2000, 2500; block/unblock prompts
+appear as input boxes), shows each run's checklist and figures (example frame,
+saturation map, histogram vs ideal speckle, signal-to-noise map, noise vs
+brightness, frame mean over time), compares the shutters and recommends one.
+Captures are saved under `runs/smoke_<timestamp>/shutter_<N>/`.
+
 ## Experiment procedure
 
 0. **Prepare the setup.** Switch on the laser and the SLM at least 30 minutes
