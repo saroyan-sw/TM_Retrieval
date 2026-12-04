@@ -88,6 +88,16 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(frame[0, 0], (200 + 128) % 256)
         self.assertEqual(frame[0, 1], 200)
 
+    def test_grating_frame_matches_layout_convention(self):
+        from tmbench.acquisition.patterns import grating_frame
+        frame = grating_frame((4, 6), 0)
+        np.testing.assert_array_equal(frame[0], [128, 0, 128, 0, 128, 0])
+        np.testing.assert_array_equal(grating_frame((2, 4), 200)[0], [72, 200, 72, 200])
+        # A single full-SLM macropixel with no gap renders the same frame.
+        layout = MacropixelLayout(64, 64, 1, gap_pixels=0)
+        np.testing.assert_array_equal(layout.render(np.array([37], dtype=np.uint8)),
+                                      grating_frame((64, 64), 37))
+
     def test_rejects_gap_larger_than_macropixel(self):
         with self.assertRaises(ValueError):
             MacropixelLayout(64, 64, 64, gap_pixels=8)
@@ -316,6 +326,93 @@ class DarkAndRepeatTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
 
+class LaserTests(unittest.TestCase):
+    def _devices(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        from tmbench.acquisition.laser import open_laser
+        laser = open_laser({**hw, "laser": {"driver": "arduino_ttl"}}, camera, simulate=True)
+        return hw, slm, camera, laser
+
+    def test_open_laser_switches_it_on(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        from tmbench.acquisition.laser import open_laser
+        camera.light = False
+        laser = open_laser({**hw, "laser": {"driver": "arduino_ttl"}}, camera, simulate=True)
+        self.assertTrue(laser.is_on)
+        self.assertTrue(camera.light)
+        self.assertIsNone(open_laser({k: v for k, v in hw.items() if k != "laser"}, camera,
+                                     simulate=True))
+
+    def test_capture_switches_laser_and_records_it(self):
+        from tmbench.acquisition.laser import LaserSwitch
+        hw, slm, camera, laser = self._devices()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=LaserSwitch(laser, verbose=False)), 0)
+            self.assertEqual(laser.commands, [True, False, True])
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["devices"]["light_control"]["mode"], "automatic")
+            self.assertTrue(meta["splits"]["dark"]["light_check"]["passed"])
+            self.assertLess(load_capture(out, "dark", "raw_intensity")["frames"].mean(), 1)
+
+    def test_laser_back_on_after_interrupt_in_dark_stage(self):
+        from tmbench.acquisition.laser import LaserSwitch
+        hw, slm, camera, laser = self._devices()
+        grab, calls = camera.grab, [0]
+
+        def interrupted_grab():
+            calls[0] += 1
+            if calls[0] == 4:
+                raise KeyboardInterrupt
+            return grab()
+
+        camera.grab = interrupted_grab
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=LaserSwitch(laser, verbose=False)), 130)
+            self.assertTrue(laser.is_on)
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["splits"]["dark"]["status"], "interrupted")
+
+    def test_manual_switch_is_not_called_after_interrupt(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        switched = []
+        grab, calls = camera.grab, [0]
+
+        def interrupted_grab():
+            calls[0] += 1
+            if calls[0] == 4:
+                raise KeyboardInterrupt
+            return grab()
+
+        camera.grab = interrupted_grab
+        with tempfile.TemporaryDirectory() as tmp:
+            run_capture(hw, FULL_PROTOCOL, Path(tmp) / "cap", slm, camera, progress=False,
+                        light_switch=switched.append)
+        self.assertEqual(switched, [False])  # no surprise prompt after Ctrl+C
+
+    def test_cli_simulated_acquire_uses_laser(self):
+        import contextlib, io, sys
+        from tmbench.__main__ import main
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            protocol = Path(tmp) / "protocol.json"
+            protocol.write_text(json.dumps(FULL_PROTOCOL), encoding="utf-8")
+            argv, sys.argv = sys.argv, ["tmbench", "acquire", "--simulate", "--protocol",
+                                        str(protocol), "--output", str(out)]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(main(), 0)
+            finally:
+                sys.argv = argv
+            self.assertIn("Laser ON via simulated", printed.getvalue())
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["devices"]["light_control"]["device"], "simulated_laser")
+            self.assertTrue(meta["splits"]["dark"]["light_check"]["passed"])
+
+
 class HardCrash(BaseException):
     """Stands in for a process kill or power loss: nothing after it runs."""
 
@@ -409,6 +506,32 @@ class ResumeTests(unittest.TestCase):
                 resume_capture(out, slm, camera, progress=False)
 
 
+class CheckSetupTests(unittest.TestCase):
+    def test_grating_sends_light_through_the_pinhole(self):
+        from tmbench.acquisition.capture import check_setup
+        hw = CaptureTests._hardware(self)
+        protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+        # The simulator keeps only the first diffraction order, like the pinhole.
+        with_grating = check_setup(slm, camera, level=0)
+        plain = check_setup(slm, camera, level=0, bias_level=None)
+        self.assertEqual(with_grating["grating_bias_level"], 128)
+        self.assertIsNone(plain["grating_bias_level"])
+        self.assertGreater(with_grating["mean"], 10 * max(plain["mean"], 0.1))
+
+
+    def test_triggered_camera_needs_a_write_per_frame(self):
+        from tmbench.acquisition.patterns import grating_frame
+        hw = CaptureTests._hardware(self)
+        self.assertTrue(hw["camera"]["trigger"])
+        protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
+        slm, camera = open_devices(hw, layout_for(hw, protocol), simulate=True)
+        slm.write(grating_frame(slm.shape, 0))
+        camera.grab()
+        with self.assertRaisesRegex(RuntimeError, "without a new SLM image"):
+            camera.grab()  # the real camera would hang here
+
+
 class ReportTests(unittest.TestCase):
     def _capture(self, tmp, lag=False, read_noise=1.0):
         from tmbench.acquisition.report import capture_report
@@ -447,6 +570,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(checks["Frame/probe alignment"]["value"], "lag 0")
         self.assertIn(checks["Signal-to-noise"]["status"], ("PASS", "WARN"))
         self.assertIn("min", checks["Full-run estimate"]["value"])
+
+    def test_diagnostics_match_report(self):
+        from tmbench.acquisition.report import capture_diagnostics
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            checks = self._capture(tmp)
+            diag = capture_diagnostics(Path(tmp) / "ok")
+        self.assertEqual(diag["snr_map"].shape, (8, 8))  # 0-degree channel of 16x16
+        snr = float(checks["Signal-to-noise"]["value"].split()[0])
+        self.assertAlmostEqual(float(np.median(diag["snr_map"])), snr, places=1)
+        self.assertEqual(diag["lag"]["lag"], 0)
+        self.assertEqual(diag["saturation_map"].shape, (16, 16))
 
     def test_lagging_camera_is_caught(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

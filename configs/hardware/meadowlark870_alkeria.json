@@ -39,5 +39,14 @@
     "RAM_write_enable": 1,
     "use_GPU": 0,
     "max_transients": 20
+  },
+  "laser": {
+    "driver": "arduino_ttl",
+    "port": null,
+    "baud": 9600,
+    "boot_delay_s": 2.0,
+    "settle_off_s": 1.0,
+    "settle_on_s": 15.0,
+    "notes": "Arduino (CH340, found automatically; COM3 on the lab PC) drives the laser TTL input from pin 8: b'1' on, b'0' off. settle_*_s: waits after switching before frames are grabbed; measure them with lab_quick_check.ipynb section 'Laser switching'."
   }
 }

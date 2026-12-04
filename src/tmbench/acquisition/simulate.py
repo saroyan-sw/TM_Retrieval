@@ -65,6 +65,12 @@ class SimulatedCamera:
         self._noise = read_noise
         self._rng = rng
         self.light = True  # False stands for a blocked laser (dark frames)
+        # Exposure scales the counts relative to the configured shutter.
+        self.shutter = settings["shutter"]
+        self._ref_shutter = settings["shutter"]
+        # Like the hardware in trigger mode, a frame needs a new SLM image.
+        self._triggered = bool(settings.get("trigger", False))
+        self._seen_writes = slm.frames_written
 
     def macropixel_field(self) -> np.ndarray:
         """Mean complex field over each macropixel's active area."""
@@ -86,8 +92,15 @@ class SimulatedCamera:
         return field[:lay.n_modes]
 
     def grab(self) -> np.ndarray:
+        if self._triggered:
+            if self._slm.frames_written == self._seen_writes:
+                raise RuntimeError(
+                    "Simulated camera: grab() without a new SLM image. In trigger mode the "
+                    "real camera would wait forever here; write a frame before each grab.")
+            self._seen_writes = self._slm.frames_written
         if self.light:
-            intensity = np.abs(self.macropixel_field() @ self.T + self.bias) ** 2 * self._scale
+            intensity = (np.abs(self.macropixel_field() @ self.T + self.bias) ** 2 * self._scale
+                         * self.shutter / self._ref_shutter)
         else:
             intensity = np.zeros(self.height * self.width)
         if self._noise:
@@ -100,6 +113,41 @@ class SimulatedCamera:
     def describe(self) -> dict:
         return {"device": "simulated_camera", "height": self.height, "width": self.width,
                 "bit_depth": self.bit_depth}
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+class SimulatedLaser:
+    """Stand-in for ``ArduinoLaser``: switching it off makes the simulated camera dark."""
+
+    def __init__(self, camera, config: dict | None = None):
+        self.config = dict(config or {})
+        self.port = "simulated"
+        self._camera = camera
+        self.is_on: bool | None = None
+        self.commands: list[bool] = []
+
+    def on(self) -> None:
+        self._set(True)
+
+    def off(self) -> None:
+        self._set(False)
+
+    def _set(self, on: bool) -> None:
+        self.is_on = on
+        self.commands.append(on)
+        if self._camera is not None:
+            self._camera.light = on
+
+    def describe(self) -> dict:
+        return {"device": "simulated_laser"}
 
     def close(self) -> None:
         pass
