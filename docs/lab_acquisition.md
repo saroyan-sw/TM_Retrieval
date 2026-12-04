@@ -57,6 +57,12 @@ saturation map, histogram vs ideal speckle, signal-to-noise map, noise vs
 brightness, frame mean over time), compares the shutters and recommends one.
 Captures are saved under `runs/smoke_<timestamp>/shutter_<N>/`.
 
+[`notebooks/full_run.ipynb`](../notebooks/full_run.ipynb) runs the full capture
+(`SHUTTER`, `OUTPUT`, `RESUME = True` to continue an interrupted run), closes the
+devices, then shows the stage table, the checklist (saved as `report.json`), the
+figures, a timeline of frame mean and SLM temperature over the whole run, the
+repeat probes at the start vs the end (drift), and loads train/test as the fit will.
+
 ## Experiment procedure
 
 0. **Prepare the setup.** Switch on the laser and the SLM at least 30 minutes
