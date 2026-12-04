@@ -326,6 +326,93 @@ class DarkAndRepeatTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
 
+class LaserTests(unittest.TestCase):
+    def _devices(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        from tmbench.acquisition.laser import open_laser
+        laser = open_laser({**hw, "laser": {"driver": "arduino_ttl"}}, camera, simulate=True)
+        return hw, slm, camera, laser
+
+    def test_open_laser_switches_it_on(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        from tmbench.acquisition.laser import open_laser
+        camera.light = False
+        laser = open_laser({**hw, "laser": {"driver": "arduino_ttl"}}, camera, simulate=True)
+        self.assertTrue(laser.is_on)
+        self.assertTrue(camera.light)
+        self.assertIsNone(open_laser({k: v for k, v in hw.items() if k != "laser"}, camera,
+                                     simulate=True))
+
+    def test_capture_switches_laser_and_records_it(self):
+        from tmbench.acquisition.laser import LaserSwitch
+        hw, slm, camera, laser = self._devices()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=LaserSwitch(laser, verbose=False)), 0)
+            self.assertEqual(laser.commands, [True, False, True])
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["devices"]["light_control"]["mode"], "automatic")
+            self.assertTrue(meta["splits"]["dark"]["light_check"]["passed"])
+            self.assertLess(load_capture(out, "dark", "raw_intensity")["frames"].mean(), 1)
+
+    def test_laser_back_on_after_interrupt_in_dark_stage(self):
+        from tmbench.acquisition.laser import LaserSwitch
+        hw, slm, camera, laser = self._devices()
+        grab, calls = camera.grab, [0]
+
+        def interrupted_grab():
+            calls[0] += 1
+            if calls[0] == 4:
+                raise KeyboardInterrupt
+            return grab()
+
+        camera.grab = interrupted_grab
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            self.assertEqual(run_capture(hw, FULL_PROTOCOL, out, slm, camera, progress=False,
+                                         light_switch=LaserSwitch(laser, verbose=False)), 130)
+            self.assertTrue(laser.is_on)
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["splits"]["dark"]["status"], "interrupted")
+
+    def test_manual_switch_is_not_called_after_interrupt(self):
+        hw, slm, camera = DarkAndRepeatTests._devices(self)
+        switched = []
+        grab, calls = camera.grab, [0]
+
+        def interrupted_grab():
+            calls[0] += 1
+            if calls[0] == 4:
+                raise KeyboardInterrupt
+            return grab()
+
+        camera.grab = interrupted_grab
+        with tempfile.TemporaryDirectory() as tmp:
+            run_capture(hw, FULL_PROTOCOL, Path(tmp) / "cap", slm, camera, progress=False,
+                        light_switch=switched.append)
+        self.assertEqual(switched, [False])  # no surprise prompt after Ctrl+C
+
+    def test_cli_simulated_acquire_uses_laser(self):
+        import contextlib, io, sys
+        from tmbench.__main__ import main
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cap"
+            protocol = Path(tmp) / "protocol.json"
+            protocol.write_text(json.dumps(FULL_PROTOCOL), encoding="utf-8")
+            argv, sys.argv = sys.argv, ["tmbench", "acquire", "--simulate", "--protocol",
+                                        str(protocol), "--output", str(out)]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(main(), 0)
+            finally:
+                sys.argv = argv
+            self.assertIn("Laser ON via simulated", printed.getvalue())
+            meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["devices"]["light_control"]["device"], "simulated_laser")
+            self.assertTrue(meta["splits"]["dark"]["light_check"]["passed"])
+
+
 class HardCrash(BaseException):
     """Stands in for a process kill or power loss: nothing after it runs."""
 

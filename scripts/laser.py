@@ -1,77 +1,25 @@
 """Switch the laser on/off through the Arduino TTL box (BNC on pin 8).
 
-The Arduino firmware listens at 9600 baud and sets pin 8 HIGH on b'1'
-and LOW on b'0'.
+Same driver as the capture code (``tmbench.acquisition.laser``): the port is
+opened without resetting the Arduino, so the laser keeps its state.
+``python -m tmbench laser on|off`` does the same for a single command.
 
 Usage:
     python scripts/laser.py on
     python scripts/laser.py off
     python scripts/laser.py            # interactive: type on / off / q
     python scripts/laser.py --port COM3 on
-
-From Python / a notebook:
-    from laser import Laser
-    with Laser() as las:
-        las.on()
-        ...
-        las.off()
 """
 
 from __future__ import annotations
 
 import argparse
-import time
+import sys
+from pathlib import Path
 
-import serial
-from serial.tools import list_ports
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-BAUD = 9600
-# The CH340 USB-serial chip on Arduino clones (VID 0x1A86, PID 0x7523).
-CH340_VID_PID = (0x1A86, 0x7523)
-# Opening the port pulses DTR, which resets the Arduino; its bootloader
-# needs a moment before the sketch can read serial input.
-BOOT_DELAY_S = 2.0
-
-
-def find_port() -> str:
-    """Return the COM port of the Arduino (the CH340 device, else any Arduino)."""
-    ports = list(list_ports.comports())
-    for p in ports:
-        if (p.vid, p.pid) == CH340_VID_PID:
-            return p.device
-    for p in ports:
-        if "arduino" in (p.description or "").lower():
-            return p.device
-    found = ", ".join(f"{p.device} ({p.description})" for p in ports) or "none"
-    raise RuntimeError(f"No Arduino serial port found. Ports present: {found}")
-
-
-class Laser:
-    def __init__(self, port: str | None = None, baud: int = BAUD):
-        self.port = port or find_port()
-        self.ser = serial.Serial(self.port, baud, timeout=1)
-        time.sleep(BOOT_DELAY_S)
-        self.ser.reset_input_buffer()
-
-    def _send(self, cmd: bytes) -> None:
-        self.ser.write(cmd)
-        self.ser.flush()
-
-    def on(self) -> None:
-        self._send(b"1")
-
-    def off(self) -> None:
-        self._send(b"0")
-
-    def close(self) -> None:
-        if self.ser.is_open:
-            self.ser.close()
-
-    def __enter__(self) -> "Laser":
-        return self
-
-    def __exit__(self, *exc) -> None:
-        self.close()
+from tmbench.acquisition.laser import ArduinoLaser  # noqa: E402
 
 
 def main() -> None:
@@ -81,14 +29,14 @@ def main() -> None:
     ap.add_argument("--port", help="e.g. COM3 (auto-detected if omitted)")
     args = ap.parse_args()
 
-    with Laser(args.port) as las:
+    with ArduinoLaser({"port": args.port}) as las:
         print(f"Connected to {las.port}")
         if args.state:
             getattr(las, args.state)()
             print(f"Laser {args.state.upper()}")
             return
 
-        print("Type 'on', 'off' or 'q' to quit (laser is switched off on quit).")
+        print("Type 'on', 'off' or 'q' to quit (the laser keeps its last state).")
         try:
             while True:
                 cmd = input("> ").strip().lower()
@@ -102,9 +50,6 @@ def main() -> None:
                     print("Unknown command")
         except (KeyboardInterrupt, EOFError):
             pass
-        finally:
-            las.off()
-            print("Laser OFF")
 
 
 if __name__ == "__main__":

@@ -122,3 +122,38 @@ class SimulatedCamera:
 
     def __exit__(self, *exc):
         self.close()
+
+
+class SimulatedLaser:
+    """Stand-in for ``ArduinoLaser``: switching it off makes the simulated camera dark."""
+
+    def __init__(self, camera, config: dict | None = None):
+        self.config = dict(config or {})
+        self.port = "simulated"
+        self._camera = camera
+        self.is_on: bool | None = None
+        self.commands: list[bool] = []
+
+    def on(self) -> None:
+        self._set(True)
+
+    def off(self) -> None:
+        self._set(False)
+
+    def _set(self, on: bool) -> None:
+        self.is_on = on
+        self.commands.append(on)
+        if self._camera is not None:
+            self._camera.light = on
+
+    def describe(self) -> dict:
+        return {"device": "simulated_laser"}
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

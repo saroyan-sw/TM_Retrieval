@@ -64,6 +64,9 @@ def main() -> int:
         command.add_argument("--shutter", type=int, help="Override the camera shutter")
         command.add_argument("--simulate", action="store_true",
                              help="Use simulated devices (no hardware needed)")
+        command.add_argument("--manual-laser", action="store_true",
+                             help="Do not use the Arduino laser switch; prompt the operator "
+                                  "to block/unblock the beam instead")
     acquire.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
     target = acquire.add_mutually_exclusive_group(required=True)
     target.add_argument("--output", type=Path, help="Fresh directory for a new capture")
@@ -77,6 +80,9 @@ def main() -> int:
                                     "(its light stays in the zeroth order, blocked by the pinhole)")
     acquire_check.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL,
                                help="Protocol whose pattern.bias_level sets the grating level")
+    laser = commands.add_parser("laser", help="Switch the laser on or off (Arduino TTL box)")
+    laser.add_argument("state", choices=["on", "off"])
+    laser.add_argument("--hardware", type=Path, default=DEFAULT_HARDWARE)
     report = commands.add_parser(
         "smoke-report", help="Check the quality of a capture folder (smoke test or full run)"
     )
@@ -87,6 +93,17 @@ def main() -> int:
 
     if args.command in ("acquire", "acquire-check"):
         return acquire_command(args)
+    if args.command == "laser":
+        from tmbench.acquisition.capture import read_json
+        from tmbench.acquisition.laser import open_laser
+        hardware = read_json(args.hardware)
+        if not hardware.get("laser"):
+            print(f"{args.hardware} has no 'laser' section")
+            return 2
+        with open_laser(hardware, switch_on=False) as device:
+            getattr(device, args.state)()
+            print(f"Laser {args.state.upper()} ({device.port})")
+        return 0
     if args.command == "smoke-report":
         from tmbench.acquisition.capture import read_json
         from tmbench.acquisition.report import capture_report, print_report, write_report
@@ -117,6 +134,7 @@ def acquire_command(args) -> int:
         check_setup, layout_for, open_devices, read_json, resume_capture, run_capture,
         unfinished_stages,
     )
+    from tmbench.acquisition.laser import LaserSwitch, open_laser
 
     resume = getattr(args, "resume", None)
     if resume is not None:
@@ -128,6 +146,9 @@ def acquire_command(args) -> int:
             print(f"Capture in {resume} is already complete; nothing to resume")
             return 0
         hardware, protocol = stored["hardware"], stored["protocol"]
+        if not hardware.get("laser") and read_json(args.hardware).get("laser"):
+            # Runs captured before the laser switch existed: use the current one.
+            hardware = {**hardware, "laser": read_json(args.hardware)["laser"]}
         print(f"Resuming {resume} with its stored hardware and protocol configs")
     else:
         hardware = read_json(args.hardware)
@@ -143,7 +164,13 @@ def acquire_command(args) -> int:
             protocol = {"pattern": {"n_modes": 1, "max_level": 256, "gap_pixels": 0}}
     layout = layout_for(hardware, protocol)
     slm, camera = open_devices(hardware, layout, simulate=args.simulate)
+    laser = None
     try:
+        if not args.manual_laser:
+            # Switches the laser on (and waits for it to settle) before anything is grabbed.
+            laser = open_laser(hardware, camera, simulate=args.simulate)
+            if laser is not None:
+                print(f"Laser ON via {laser.port}", flush=True)
         if args.command == "acquire-check":
             bias = None if args.no_grating else                 read_json(args.protocol)["pattern"].get("bias_level", 128)
             report = check_setup(slm, camera, level=args.level, output=args.output,
@@ -156,7 +183,7 @@ def acquire_command(args) -> int:
             sources = {"hardware": args.hardware, "protocol": args.protocol,
                        "simulated": args.simulate}
 
-        def light_switch(on: bool) -> None:
+        def prompt_switch(on: bool) -> None:
             if args.simulate:
                 camera.light = on
                 print("Simulated laser " + ("unblocked" if on else "blocked"), flush=True)
@@ -166,6 +193,7 @@ def acquire_command(args) -> int:
                 input("Dark frames next. BLOCK the laser beam (leave camera, crop and "
                       "shutter unchanged), then press Enter... ")
 
+        light_switch = LaserSwitch(laser) if laser is not None else prompt_switch
         target = resume or args.output
         hint = f"Continue later with: python -m tmbench acquire --resume {target}"
         try:
@@ -181,6 +209,8 @@ def acquire_command(args) -> int:
         print(f"Capture written to {target}" if code == 0 else f"Capture stopped. {hint}")
         return code
     finally:
+        if laser is not None:
+            laser.close()  # the laser stays on
         camera.close()
         slm.close()
 

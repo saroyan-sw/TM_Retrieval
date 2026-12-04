@@ -4,9 +4,11 @@ A capture run lives in one output directory with ``metadata.json`` and one
 subdirectory per stage. Stages run in this order (dark and repeats only when
 the protocol asks for them):
 
-1. ``dark`` - laser blocked: camera offset and read noise. The SLM shows one
-   fixed check probe (``check_levels``); after unblocking, the same probe must
-   look clearly brighter, which catches a laser never blocked or never unblocked.
+1. ``dark`` - laser off (switched by ``light_switch``: the Arduino TTL box via
+   ``laser.LaserSwitch``, or an operator prompt): camera offset and read noise.
+   The SLM shows one fixed check probe (``check_levels``); with the laser back
+   on, the same probe must look clearly brighter, which catches a laser that
+   never went off, never came back, or a beam that no longer reaches the camera.
 2. ``repeat_start`` - a few fixed probes shown many times: measurement noise.
 3. one stage per protocol split (``train``, ``test``) - random probes.
 4. ``repeat_end`` - the same fixed probes again: drift over the run.
@@ -330,7 +332,9 @@ def _light_check(slm, camera, layout, protocol, dark_frames: np.ndarray) -> dict
     if not result["passed"]:
         raise RuntimeError(
             f"Light check failed: probe frame mean {lit_mean:.1f} counts vs dark {dark_mean:.1f} "
-            f"(need +{threshold:.1f}). Was the laser blocked for the dark frames and unblocked after?"
+            f"(need +{threshold:.1f}). Either the laser did not go off for the dark frames, or "
+            f"it did not come back on, or the beam no longer reaches the camera "
+            f"(alignment, pinhole)."
         )
     return result
 
@@ -372,13 +376,16 @@ def _execute(output: Path, metadata: dict, stages: list[dict], slm, camera, layo
             report["checkpoint"] = _now()
             _write_metadata(meta_path, metadata)
 
+        light_off = False
         try:
             if stage["kind"] == "dark":
+                light_off = True
                 light_switch(False)
             capture_split(slm, camera, stage["render"], store.done, stage["n"], warmup, store,
                           session, every, checkpoint, show)
             if stage["kind"] == "dark":
                 light_switch(True)
+                light_off = False
                 report["light_check"] = _light_check(slm, camera, layout, protocol,
                                                      store.view()["frames"])
             report["status"] = "complete"
@@ -387,6 +394,11 @@ def _execute(output: Path, metadata: dict, stages: list[dict], slm, camera, layo
         except Exception as exc:  # keep partial data, then stop the run
             report["status"], error = "failed", exc
             report["error"] = f"{type(exc).__name__}: {exc}"
+        if light_off and getattr(light_switch, "automatic", False):
+            try:  # never leave the laser off after an error or Ctrl+C
+                light_switch(True)
+            except BaseException as exc:  # report, but keep the original outcome
+                report["laser_restore_error"] = f"{type(exc).__name__}: {exc}"
         store.flush()
         done = store.done
         report.update({"n_completed": done, "finished": _now()})
@@ -433,6 +445,13 @@ def _drift_report(output: Path, metadata: dict) -> dict:
     return drift
 
 
+def _light_control(light_switch) -> dict:
+    describe = getattr(light_switch, "describe", None)
+    if describe is not None:
+        return describe()
+    return {"mode": "manual" if light_switch is not None else "none"}
+
+
 def _check_light_switch(stages: list[dict], light_switch) -> None:
     if any(s["kind"] == "dark" for s in stages) and light_switch is None:
         raise ValueError("Protocol asks for dark frames; pass light_switch to block the laser")
@@ -443,9 +462,10 @@ def run_capture(hardware: dict, protocol: dict, output: Path, slm, camera,
                 light_switch=None) -> int:
     """Run every capture stage into a fresh ``output`` directory.
 
-    ``light_switch(on: bool)`` is called to block (False) and unblock (True)
-    the laser around the dark stage; it is required when the protocol asks
-    for dark frames. Returns 0, or 130 after Ctrl+C; re-raises a stage error
+    ``light_switch(on: bool)`` switches the laser off (False) and back on
+    (True) around the dark stage (``laser.LaserSwitch`` for the Arduino TTL
+    box, or a function that prompts the operator); it is required when the
+    protocol asks for dark frames. Returns 0, or 130 after Ctrl+C; re-raises a stage error
     after saving. An unfinished run can be continued with ``resume_capture``.
     """
     output = Path(output)
@@ -463,7 +483,8 @@ def run_capture(hardware: dict, protocol: dict, output: Path, slm, camera,
         "hardware": hardware,
         "protocol": protocol,
         "layout": layout.describe(),
-        "devices": {"slm": slm.describe(), "camera": camera.describe()},
+        "devices": {"slm": slm.describe(), "camera": camera.describe(),
+                    "light_control": _light_control(light_switch)},
         "environment": {"python": sys.version.split()[0], "numpy": np.__version__,
                         "platform": platform.platform()},
         "sessions": [{"session": 0, "started": _now(),
@@ -518,7 +539,8 @@ def resume_capture(output: Path, slm, camera, sources: dict | None = None,
     _check_light_switch(stages, light_switch)
     metadata["sessions"].append({"session": session, "started": _now(),
                                  "sources": {k: str(v) for k, v in (sources or {}).items()},
-                                 "devices": {"slm": slm.describe(), "camera": camera.describe()}})
+                                 "devices": {"slm": slm.describe(), "camera": camera.describe(),
+                                             "light_control": _light_control(light_switch)}})
     metadata.pop("finished", None)
     return _execute(output, metadata, stages, slm, camera, layout, light_switch, progress, session)
 
