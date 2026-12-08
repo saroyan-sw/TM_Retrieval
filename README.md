@@ -36,6 +36,14 @@ Add `--simulate` to run without hardware. Vendor DLLs stay local (see
 [lab acquisition](docs/lab_acquisition.md) for the setup chain, output format,
 readout presets and differences from the legacy code.
 
+## Benchmark the lab capture
+
+Open the [lab benchmark notebook](notebooks/lab_model_benchmark.ipynb) to explore
+the measured model results or launch a new run. It shows the commanded SLM
+phases, camera readings, predictions, and errors for individual probes and
+detectors. The default run uses `data/lab_random_phase_64_002.zip` and stores
+its checkpoints, estimates, and summary in `runs/lab_model_benchmark/`.
+
 ## Fit prVAMP on the fixed public subset
 
 ```powershell
