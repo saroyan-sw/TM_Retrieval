@@ -31,6 +31,7 @@ NAMES = {
     'prgamp': 'prGAMP', 'prsamp': 'prSAMP', 'prvbem': 'prVBEM', 'prvamp': 'prVAMP',
     'gs50': 'GS-50', 'gs100': 'GS-100', 'wf50': 'WF-50', 'wf500': 'WF-500',
     'phaselift': 'PhaseLift', 'phasemax': 'PhaseMax', 'train_mean_intensity': 'Train mean',
+    'phaselift_zero': 'PhaseLift (zero)', 'phasemax_random': 'PhaseMax (random anchor)',
 }
 
 FAMILIES = (
@@ -125,27 +126,49 @@ def moments(reference, predicted):
     return pearson, ccc
 
 
-def replay(run):
+def replay(run, extra_runs=()):
     summary = json.loads((run / 'summary.json').read_text(encoding='utf-8'))
     info = json.loads((run / 'data_info.json').read_text(encoding='utf-8'))
     config = json.loads((run / 'run_config.json').read_text(encoding='utf-8'))
     groups = {(g['arm'], g['method']): g for g in summary['lab']}
     with (run / 'lab_data.npz').open('rb') as stream:
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != info['data_sha256']:
+        digest = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024**2), b''):
+            digest.update(block)
+        if digest.hexdigest() != info['data_sha256']:
             raise ValueError('The camera data cache differs from the saved run.')
     with np.load(run / 'lab_data.npz', allow_pickle=False) as data:
         frames, ids, probe_ids = (data[k] for k in ('test_frames', 'detector_ids', 'test_indices'))
         measured = data['test_intensity'].astype(float)
         valid = data['test_valid']
         design = data['test_X']
-        baseline = np.broadcast_to(data['train_intensity'].mean(axis=0), measured.shape)
-    with np.load(run / 'estimates.npz', allow_pickle=False) as saved:
-        np.testing.assert_array_equal(saved['detector_ids'], ids)
-        np.testing.assert_array_equal(frames.reshape(len(frames), -1)[:, ids], measured)
-        predictions = {key: np.abs(design @ saved['__'.join(key)].T)**2 for key in groups if key != BASELINE}
+        intensity = data['train_intensity']
+        train_valid = data['train_valid']
+        baseline_counts = np.sum(intensity, where=train_valid, axis=0) / train_valid.sum(axis=0)
+        baseline = np.broadcast_to(baseline_counts, measured.shape)
+    np.testing.assert_array_equal(frames.reshape(len(frames), -1)[:, ids], measured)
+    predictions = {}
+    for folder in (run, *extra_runs):
+        if folder != run:
+            other = json.loads((folder / 'data_info.json').read_text(encoding='utf-8'))
+            if other['data_sha256'] != info['data_sha256'] or other['source_sha256'] != info['source_sha256']:
+                raise ValueError(f'{folder} uses a different capture or set of detectors.')
+            other_summary = json.loads((folder / 'summary.json').read_text(encoding='utf-8'))
+            extra_groups = {(g['arm'], g['method']): g for g in other_summary['lab'] if g['arm'] != BASELINE[0]}
+            if groups.keys() & extra_groups.keys():
+                raise ValueError(f'{folder} repeats a solver configuration.')
+            groups.update(extra_groups)
+        with np.load(folder / 'estimates.npz', allow_pickle=False) as saved:
+            np.testing.assert_array_equal(saved['detector_ids'], ids)
+            for key in groups:
+                name = '__'.join(key)
+                if name in saved:
+                    predictions[key] = np.abs(design @ saved[name].T)**2
     predictions[BASELINE] = baseline
     # Every ranking and gallery uses common support across all saved configurations.
     common = valid & np.logical_and.reduce([np.isfinite(p) for p in predictions.values()])
+    if predictions.keys() != groups.keys():
+        raise ValueError('Missing coefficients for a saved solver configuration.')
     reference = np.where(common, measured, np.nan)
     reference_ranks = rankdata(reference, axis=1, nan_policy='omit')
     energy = np.nansum(reference, axis=1)
@@ -177,7 +200,10 @@ def replay(run):
         similarity = dict(pearson=rho, spearman=spearman, concordance=ccc)
         quartiles = {name: np.nanpercentile(values, [25, 75]) for name, values in similarity.items()}
         results[key] = dict(scores=scores, group=group, predicted=intensity, r=rho,
-                            frame_residual=residual, picks=(best, worst, random), quartiles=quartiles)
+                            frame_residual=residual, picks=(best, worst, random), quartiles=quartiles,
+                            gallery_intensity=predicted[[best, worst, random]],
+                            abs_error_95=float(np.nanpercentile(np.abs(error), 95)),
+                            test_pairs=int(common.sum()), scored_rows=int(common.any(axis=0).sum()))
     gray = plt.get_cmap('gray')
     scale = Normalize(0, max(1., np.percentile(frames, 99.5)))
     return info, config, results, (frames, ids, probe_ids, common, reference, gray, scale)
@@ -260,7 +286,7 @@ def cover(pdf, info, config, results, common, has_dense_example):
     for index, (methods, family, _, _) in enumerate(FAMILIES):
         x, y = (.05 if index < 4 else .38), .398 - (index % 4)*.048
         fig.text(x, y, f'{first:02d}   {family}', fontsize=11, color=INK)
-        first += 1 + sum(key[1] in methods for key in results)
+        first += 1 + 2*sum(key[1] in methods for key in results)
     if has_dense_example:
         fig.text(.71, .398, f'{first:02d}   GS-50 camera-wide example', fontsize=11, color=INK)
     first += has_dense_example
@@ -300,8 +326,8 @@ def protocol_page(pdf, info, common, scale):
         ('Reading the galleries',
          'The first panel shows the full recorded camera frame. The next two are compact grids of the same '
          'sampled camera pixels, ordered by camera row and column. Compare each tile in the measured grid with '
-         'the tile in the same position in the predicted grid. The grids pack the detector values together. '
-         f'Blue-gray marks an excluded reading. All galleries use 0–{scale.vmax:.0f} counts.'),
+         'the tile in the same position in the predicted grid. The following page shows the difference '
+         f'at each tile. Blue-gray marks an excluded reading. Brightness uses 0–{scale.vmax:.0f} counts.'),
         ('Choosing the examples',
          'For each saved configuration, the five lowest and five highest per-pattern relative amplitude residuals '
          'define the best and worst cases. Probe ID breaks ties. The five random cases come from the remaining '
@@ -397,13 +423,61 @@ def gallery(pdf, key, record, camera):
     save(pdf, fig)
 
 
+def difference_scale(results):
+    percentiles = [model['abs_error_95'] for key, model in results.items() if key != BASELINE]
+    return max(5., 5*np.ceil(np.median(percentiles)/5))
+
+
+def difference_gallery(pdf, title, model, camera, limit):
+    frames, ids, probes, _, measured, _, _ = camera
+    full_camera = len(ids) == np.prod(frames.shape[1:])
+    fig = page(f'{title} · pixel-by-pixel difference',
+               'Predicted brightness minus measured brightness in camera counts. Probe IDs match the preceding gallery.')
+    fig.text(.05, .840, 'Blue is darker than measured. Red is brighter. Gray marks excluded readings.',
+             fontsize=10, color=MUTED)
+    cmap = plt.get_cmap('RdBu_r').with_extremes(bad='#a3a5ae')
+    scale = Normalize(-limit, limit)
+    bar = fig.add_axes([.722, .836, .172, .014])
+    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=cmap), cax=bar, orientation='horizontal',
+                 extend='both', ticks=(-limit, 0, limit))
+    bar.tick_params(labelsize=8, length=2)
+    fig.text(.908, .839, 'counts', fontsize=8, color=MUTED)
+    for block, (heading, indices) in enumerate(zip(('Best 5', 'Worst 5', 'Random 5'), model['picks'], strict=True)):
+        top = .788 - .237*block
+        fig.text(.05, top, heading, fontsize=14, color=TEAL, weight='bold')
+        for column, index in enumerate(indices):
+            left = .05 + .182*column
+            difference = model['predicted'][index] - measured[index]
+            mae = np.nanmean(np.abs(difference))
+            outside = np.count_nonzero(np.abs(difference) > limit)
+            fig.text(left+.086, top-.033, f'Probe {probes[index]}  •  MAE {mae:.1f} counts',
+                     ha='center', fontsize=9, color=INK)
+            if full_camera:
+                image = np.full(frames.shape[1:], np.nan)
+                image.ravel()[ids] = difference
+            else:
+                rows = (len(ids) + 7)//8
+                image = np.full((rows, 8), np.nan)
+                image.ravel()[:len(ids)] = difference
+            ax = fig.add_axes([left+.016, top-.184, .14, .138])
+            ax.imshow(image, cmap=cmap, norm=scale, interpolation='nearest')
+            ax.set_axis_off()
+            fig.text(left+.086, top-.201, f'{outside:,} beyond the color scale',
+                     ha='center', fontsize=8, color=MUTED)
+    paragraph(fig, .05, .079, 'The shared signed color range uses the rounded median of the configurations’ '
+              '95th-percentile absolute differences. Display clipping leaves the errors and scores unchanged.',
+              width=155, size=9)
+    save(pdf, fig)
+
+
 def rankings(pdf, results):
+    arms = tuple(dict.fromkeys(key[0] for key in results if key != BASELINE))
     for metric in METRICS:
         show_quartiles = metric.key in results[BASELINE]['quartiles']
         direction = 'Higher is better.' if metric.higher else 'Lower is better.'
         fig = page(metric.name, 'Closer to zero ranks higher.' if metric.key == 'bias' else direction)
         paragraph(fig, .05, .831, metric.description, width=124)
-        for index, arm in enumerate(('nominal', 'matched')):
+        for index, arm in enumerate(arms):
             left = .05 + index*.46
             fig.text(left, .727, f'{arm.title()} budget', fontsize=15, color=TEAL, weight='bold')
             keys = sorted([key for key in results if key[0] == arm or key == BASELINE],
@@ -416,14 +490,15 @@ def rankings(pdf, results):
                 if show_quartiles:
                     q1, q3 = results[key]['quartiles'][metric.key]
                     row += (f'{number(q1, 3)} to {number(q3, 3)}',)
-                rows.append((*row, f"{group['test']['evaluated']}/{group['attempted']}"))
+                rows.append((*row, f"{results[key]['scored_rows']}/{group['attempted']}"))
                 if rank == 1 or key == BASELINE:
                     highlights.append(rank)
             height = .045*(len(rows)+1)
             headers = ('Configuration', 'Type', metric.short, 'Middle 50%', 'Scored rows') if show_quartiles else (
                 'Configuration', 'Type', metric.short, 'Scored rows')
             widths = (.24, .176, .165, .245, .174) if show_quartiles else (.34, .20, .22, .24)
-            table(fig, [left, .694-height, .44, height], headers, rows, widths, highlight=highlights)
+            table_width = .69 if len(arms) == 1 else .44
+            table(fig, [left, .694-height, table_width, height], headers, rows, widths, highlight=highlights)
         paragraph(fig, .05, .112, 'The train-mean reference predicts a constant per-pixel brightness estimated from '
                   'training frames. Each arm is ordered using the full-precision metric values.', width=126, size=10)
         save(pdf, fig)
@@ -436,7 +511,7 @@ def all_metrics(pdf, results):
             for key in sorted((key for key in results if key[0] == arm), key=lambda k: rank_key(results, k, METRICS[0]))]
     rows = [(label(key), key[0].title(), *(number(results[key]['scores'][metric.key], metric.digits)
                                            for metric in METRICS),
-             f"{results[key]['group']['test']['observations']:,}") for key in keys]
+             f"{results[key]['test_pairs']:,}") for key in keys]
     headers = ('Configuration', 'Budget', *(metric.short for metric in METRICS), 'Test pairs')
     table(fig, [.05, .119, .90, .708], headers, rows,
           (.124, .087, .087, .091, .091, .08, .08, .079, .10, .071, .09), size=9.6,
@@ -453,6 +528,7 @@ def main():
     args = parser.parse_args()
     plt.rcParams['pdf.fonttype'] = 42
     info, config, results, camera = replay(args.run)
+    limit = difference_scale(results)
     dense = args.run / 'lab_held_out_camera_images.png'
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with PdfPages(args.output, metadata={'Title': 'Lab transmission-matrix and speckle benchmark'}) as pdf:
@@ -463,6 +539,7 @@ def main():
             method_page(pdf, family, steps, explanation, entries, results, config)
             for key in entries:
                 gallery(pdf, key, results[key], camera)
+                difference_gallery(pdf, f'{label(key)} · {key[0].title()}', results[key], camera, limit)
         if dense.is_file():
             fig = page('GS-50 comparison across the camera crop',
                        'Supplementary fit on 7,525 usable camera pixels, displayed for three held-out patterns.')
