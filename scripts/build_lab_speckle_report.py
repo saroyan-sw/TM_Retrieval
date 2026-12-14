@@ -464,13 +464,13 @@ def difference_gallery(pdf, title, model, camera, limit):
             ax.set_axis_off()
             fig.text(left+.086, top-.201, f'{outside:,} beyond the color scale',
                      ha='center', fontsize=8, color=MUTED)
-    paragraph(fig, .05, .079, 'The shared signed color range uses the rounded median of the configurations’ '
-              '95th-percentile absolute differences. Display clipping leaves the errors and scores unchanged.',
+    paragraph(fig, .05, .079, 'The shared color limit uses the median of the configurations’ 95th-percentile '
+              'absolute errors. Scores use the original values.',
               width=155, size=9)
     save(pdf, fig)
 
 
-def rankings(pdf, results):
+def rankings(pdf, results, *, display_name=label):
     arms = tuple(dict.fromkeys(key[0] for key in results if key != BASELINE))
     for metric in METRICS:
         show_quartiles = metric.key in results[BASELINE]['quartiles']
@@ -486,7 +486,7 @@ def rankings(pdf, results):
             for rank, key in enumerate(keys, 1):
                 value = results[key]['scores'][metric.key]
                 group = results[key]['group']
-                row = (label(key), 'Reference' if key == BASELINE else 'Fit', number(value, metric.digits))
+                row = (display_name(key), 'Reference' if key == BASELINE else 'Fit', number(value, metric.digits))
                 if show_quartiles:
                     q1, q3 = results[key]['quartiles'][metric.key]
                     row += (f'{number(q1, 3)} to {number(q3, 3)}',)
@@ -504,17 +504,17 @@ def rankings(pdf, results):
         save(pdf, fig)
 
 
-def all_metrics(pdf, results):
+def all_metrics(pdf, results, *, display_name=label):
     fig = page('All benchmark metrics',
                'Sorted by pooled test amplitude MSE within each budget. Similarity columns summarize spatial agreement per pattern.')
     keys = [key for arm in ('nominal', 'matched', 'reference')
             for key in sorted((key for key in results if key[0] == arm), key=lambda k: rank_key(results, k, METRICS[0]))]
-    rows = [(label(key), key[0].title(), *(number(results[key]['scores'][metric.key], metric.digits)
+    rows = [(display_name(key), key[0].title(), *(number(results[key]['scores'][metric.key], metric.digits)
                                            for metric in METRICS),
              f"{results[key]['test_pairs']:,}") for key in keys]
     headers = ('Configuration', 'Budget', *(metric.short for metric in METRICS), 'Test pairs')
     table(fig, [.05, .119, .90, .708], headers, rows,
-          (.124, .087, .087, .091, .091, .08, .08, .079, .10, .071, .09), size=9.6,
+          (.144, .067, .087, .091, .091, .08, .08, .079, .10, .071, .09), size=9.6,
           highlight=tuple(i for i, key in enumerate(keys, 1) if i == 1 or key[0] != keys[i-2][0]))
     paragraph(fig, .05, .091, 'Intensity MAE and bias are in raw camera counts. CPU time is the median per fitted '
               'detector. A dash marks timing that does not apply to the reference.', width=142, size=9)
