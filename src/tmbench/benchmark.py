@@ -29,6 +29,10 @@ def method_family(method):
         return 'gs'
     if method.startswith('wf'):
         return 'wf'
+    if method == 'phaselift_zero':
+        return 'phaselift'
+    if method == 'phasemax_random':
+        return 'phasemax'
     return method
 
 
@@ -144,18 +148,21 @@ def fit(method, prepared, y, seed, variances, *, simulated, max_iter, cpu_second
         prepared.config = OperatorPhaseLiftConfig(max_iter=max_iter,
             solver_time_limit_seconds=max(14400,cpu_seconds or 14400) if corrected else 3600,
             backtracking=corrected, regularization_fraction=1e-5 if corrected else .001)
-        result = prepared.fit(y**2, seed=seed, stop=stop)
+        lift_seed = None if method == 'phaselift_zero' else seed
+        details['lift_initialization'] = 'zero' if lift_seed is None else 'random_rank_one'
+        result = prepared.fit(y**2, seed=lift_seed, stop=stop)
     else:
         model, initializer = prepared
         model.config = PhaseMaxConfig(max_iter=max_iter,
             solver_time_limit_seconds=max(14400,cpu_seconds or 14400) if corrected else 3600)
-        if simulated and not corrected:
+        random_anchor = method == 'phasemax_random' or (simulated and not corrected)
+        if random_anchor:
             anchor = complex_normal(np.random.default_rng(seed), model.N)
         elif corrected and np.isrealobj(model.X):
             anchor = initializer.real_probe_anchor(y**2,iterations=50,seed=seed)
         else:
             anchor = initializer.spectral_initialize(y**2, iterations=50, seed=seed)
-        details['anchor_policy'] = ('random' if simulated and not corrected else
+        details['anchor_policy'] = ('random' if random_anchor else
                                    'training_rank_two_spectral' if corrected and np.isrealobj(model.X)
                                    else 'training_spectral')
         initial_cpu = time.process_time() - cpu_start

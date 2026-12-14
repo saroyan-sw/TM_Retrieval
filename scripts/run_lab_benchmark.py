@@ -20,7 +20,7 @@ from zipfile import ZipFile
 import numpy as np
 import scipy
 
-from run_i12 import (BLAS_ENV, MATCHED, METHODS, peak_working_set, read_json, run_jobs,
+from run_i12 import (BLAS_ENV, MATCHED, METHODS, peak_working_set, read_json,
                      summarize_group, timed_prepare, write_arrays)
 from tmbench.acquisition import ReadoutSpec, load_capture
 from tmbench.acquisition.patterns import LEVELS_PER_2PI
@@ -38,8 +38,11 @@ BASELINE = ('reference', 'train_mean_intensity')
 SEED = 20261127
 FRACTION = .01
 MATCHED_ITERATIONS = 2000
-ITERATIONS = dict(PAPER_ITERATIONS, phaselift=1000, phasemax=1000)
+VARIANTS = ('phaselift_zero', 'phasemax_random')
+ITERATIONS = dict(PAPER_ITERATIONS, phaselift=1000, phasemax=1000,
+                  phaselift_zero=1000, phasemax_random=1000)
 CPU_LIMITS = {'nominal': 35., 'matched': 8.}
+PIXELS_PER_BLOCK = 2
 
 
 def file_hash(paths):
@@ -125,8 +128,13 @@ def prepare_capture(capture, detector_count, output):
     clean = np.flatnonzero(valid_counts(train['frames'], adc_max).all(axis=0).ravel())
     if not len(clean):
         raise ValueError('No detectors have complete, unclipped training observations')
-    count = len(clean) if detector_count == 'all' else min(detector_count, len(clean))
-    ids = clean[np.linspace(0, len(clean) - 1, count, dtype=int)]
+    if detector_count == 'full':
+        ids = np.arange(np.prod(frame_shape))
+        selection = 'All camera pixels in row-major order with a per-pixel mask for clipped readings'
+    else:
+        count = len(clean) if detector_count == 'all' else min(detector_count, len(clean))
+        ids = clean[np.linspace(0, len(clean) - 1, count, dtype=int)]
+        selection = 'Evenly spaced indices in the row-major train-clean detector IDs'
     arrays = dict(detector_ids=ids, train_clean_ids=clean, frame_shape=frame_shape, adc_max=adc_max)
     for name, stage in [('train', train), ('test', test)]:
         frames = stage['frames']
@@ -143,7 +151,7 @@ def prepare_capture(capture, detector_count, output):
         capture=str(capture), source_sha256=source_hash, data_sha256=file_hash([data]),
         requested_detectors=detector_count, detector_ids=ids.tolist(), frame_shape=list(frame_shape),
         raw_detector_count=int(np.prod(frame_shape)), train_clean_detector_count=len(clean),
-        selection='Evenly spaced indices in the row-major train-clean detector IDs',
+        selection=selection,
         detector_index='row * frame width + column', adc_max=adc_max, intensity_unit='raw counts',
         input_modes=rank, levels_per_2pi=LEVELS_PER_2PI, train_probes=len(train['fields']),
         test_probes=len(test['fields']), train_observations=int(arrays['train_valid'].sum()),
@@ -160,12 +168,17 @@ def make_pilot(output):
         return read_json(path)
     with np.load(output / 'lab_data.npz', allow_pickle=False) as data:
         X, Y, ids = data['train_X'], data['train_Y'], data['detector_ids']
+        if read_json(output / 'data_info.json')['requested_detectors'] == 'full':
+            clean = data['train_clean_ids']
+            sampled = clean[np.linspace(0, len(clean) - 1, min(32, len(clean)), dtype=int)]
+            indices = np.searchsorted(ids, sampled[:4])
+        else:
+            indices = range(min(4, len(ids)))
     start_cpu, start_wall = time.process_time(), time.perf_counter()
     design = Design(X, gram=True)
     attempts = []
-    for index, detector in enumerate(ids):
-        if index == 4:
-            break
+    for index in indices:
+        detector = ids[index]
         y = Y[:, index]
         noise, prior = training_variances(X, y, FRACTION)
         record = dict(detector=int(detector), initial_noise=noise, initial_prior=prior, healthy=False)
@@ -208,34 +221,55 @@ def slim_history(history):
              and np.isfinite(value)} for row in history]
 
 
-def run_family(family, tasks, indices, output, pilot):
+def worker_data(output):
     with np.load(output / 'lab_data.npz', allow_pickle=False) as data:
         ids = data['detector_ids']
-        pending = [(arm, method, index, output / 'lab' / arm / method / f'{ids[index]}.json')
-                   for arm, method in tasks for index in indices
-                   if method_family(method) == family
-                   and not (output / 'lab' / arm / method / f'{ids[index]}.json').exists()]
-        if not pending:
-            return 0
         splits = {name: (data[f'{name}_X'], data[f'{name}_Y'], data[f'{name}_valid'])
                   for name in ('train', 'test')}
+    return ids, splits
+
+
+def run_family(family, tasks, indices, output, pilot, inputs, prepared, worker, compact):
+    ids, splits = inputs
     X, Y, valid = splits['train']
-    model, costs, setup_error = timed_prepare(family, X)
+    pending = [(arm, method, index, output / 'lab' / arm / method / f'{ids[index]}.json')
+               for index in indices for arm, method in tasks if method_family(method) == family]
+    prepared_index = None
+    masked_models = {}
+    written = 0
     for arm, method, index, path in pending:
+        if path.exists():
+            continue
         detector = int(ids[index])
         seed = [SEED, detector, 12]
         max_iter = ITERATIONS[method] if arm == 'nominal' else MATCHED_ITERATIONS
         cpu_seconds = CPU_LIMITS[arm]
+        mask = valid[:, index]
+        if index != prepared_index:
+            prepared_index = index
+            y = Y[:, index]
+            if mask.all():
+                training_X = X
+                if family not in prepared:
+                    prepared[family] = timed_prepare(family, X)
+                model, costs, setup_error = prepared[family]
+                work_group = f'{family}_worker_{worker}'
+            else:
+                training_X, y = X[mask], y[mask]
+                key = np.packbits(mask).tobytes()
+                if key not in masked_models:
+                    masked_models[key] = (*timed_prepare(family, training_X), detector)
+                model, costs, setup_error, first = masked_models[key]
+                work_group = f'{family}_mask_{first}'
         record = dict(method=method, arm=arm, detector=detector, seed=seed,
-                      work_group=f'{family}_{indices[0]:02}', **costs)
+                      work_group=work_group, training_patterns=int(mask.sum()), **costs)
         status = dict(requested_iterations=max_iter, cpu_limit_seconds=cpu_seconds,
                       converged=False, iterations=0)
         x = None
-        if setup_error or not valid[:, index].all():
-            status.update(status='unsupported_design', reason=setup_error or 'Incomplete training mask')
+        if setup_error:
+            status.update(status='unsupported_design', reason=setup_error)
         else:
-            y = Y[:, index]
-            variances = training_variances(X, y, FRACTION)
+            variances = training_variances(training_X, y, FRACTION)
             if method in AMP_METHODS:
                 shared = method != 'prvbem' and pilot['healthy']
                 if shared:
@@ -247,7 +281,8 @@ def run_family(family, tasks, indices, output, pilot):
                 result = fit(method, model, y, seed, variances, simulated=False, max_iter=max_iter,
                              cpu_seconds=cpu_seconds, protocol='corrected')
                 x, status = result.x, result.metrics
-                record['history'] = slim_history(result.history)
+                if not compact:
+                    record['history'] = slim_history(result.history)
             except (ValueError, FloatingPointError, np.linalg.LinAlgError) as error:
                 status.update(status='failed', reason=str(error), solve_cpu_seconds=time.process_time() - cpu,
                               solve_wall_seconds=time.perf_counter() - start)
@@ -258,11 +293,14 @@ def run_family(family, tasks, indices, output, pilot):
                 record[name] = prediction_metrics(design, x, observed[:, index], mask[:, index])
             write_arrays(path.with_suffix('.npz'), A_row=x)
         write_json(path, record)
-    return len(pending)
+        written += 1
+    return written
 
 
 def baseline_rows(data):
-    mean_counts = data['train_intensity'].mean(axis=0)
+    intensity = data['train_intensity']
+    train_valid = data['train_valid']
+    mean_counts = np.sum(intensity, where=train_valid, axis=0) / train_valid.sum(axis=0)
     splits = {name: (data[f'{name}_Y'], data[f'{name}_valid']) for name in ('train', 'test')}
     rows = []
     for index, detector in enumerate(data['detector_ids']):
@@ -300,6 +338,11 @@ def summarize(output, info, tasks, pilot):
     groups = []
     for arm, method in [*tasks, BASELINE]:
         group = summarize_group(grouped[arm, method], len(ids))
+        group['total_solve_cpu_seconds'] = sum(row.get('solve_cpu_seconds', 0.)
+                                               for row in grouped[arm, method])
+        unique_preparations = {row['work_group']: row['prepare_cpu_seconds']
+                               for row in grouped[arm, method] if 'work_group' in row}
+        group['total_preparation_cpu_seconds'] = sum(unique_preparations.values())
         group.pop('recovery_nmse_threshold')
         group['metric_population'] = 'finite predictions, pooled over valid observations where applicable'
         groups.append(dict(arm=arm, method=method, **group))
@@ -315,35 +358,38 @@ def summarize(output, info, tasks, pilot):
     print(json.dumps(completion, indent=2), flush=True)
 
 
-def family_jobs(output, count, tasks, pilot):
-    families = tuple(dict.fromkeys(method_family(method) for _, method in tasks))
-    return [(run_family, (family, tasks, range(first, min(first + 4, count)), output, pilot))
-            for first in range(0, count, 4) for family in families]
-
-
-def run_worker(output, index):
-    info = read_json(output / 'data_info.json')
-    identity = read_json(output / 'run_config.json')
+def run_worker(output, shard, workers):
+    config = read_json(output / 'run_config.json')
     pilot = read_json(output / 'pilot.json')
-    function, arguments = family_jobs(output, len(info['detector_ids']), identity['tasks'], pilot)[index]
-    function(*arguments)
+    inputs = worker_data(output)
+    count = len(inputs[0])
+    tasks = config['tasks']
+    families = tuple(dict.fromkeys(method_family(method) for _, method in tasks))
+    blocks = range(PIXELS_PER_BLOCK*shard, count, PIXELS_PER_BLOCK*workers)
+    prepared = {}
+    written = 0
+    for completed, first in enumerate(blocks, 1):
+        indices = range(first, min(first + PIXELS_PER_BLOCK, count))
+        for family in families:
+            written += run_family(family, tasks, indices, output, pilot, inputs, prepared, shard,
+                                  config['compact_checkpoints'])
+        if completed == len(blocks) or completed % 10 == 0:
+            print(f'Worker {shard + 1}/{workers}: {completed}/{len(blocks)} blocks, '
+                  f'{written} new fits.', flush=True)
 
 
-def run_lab_jobs(jobs, workers, output):
+def run_lab_jobs(workers, output):
     if workers == 1:
-        run_jobs(jobs, workers, 'lab')
+        run_worker(output, 0, 1)
         return
-    # Separate solver subprocesses keep I12's per-process CPU budget meaningful.
-    # Scheduling them here requires no multiprocessing IPC.
-    command = [sys.executable, '-u', str(Path(__file__).resolve()), '--output', str(output)]
+    # Each subprocess keeps its own CPU budget and reads the data only once.
+    command = [sys.executable, '-u', str(Path(__file__).resolve()), '--output', str(output),
+               '--workers', str(workers)]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        pending = [pool.submit(subprocess.run, [*command, '--worker-job', str(index)], check=True)
-                   for index in range(len(jobs))]
-        for finished, future in enumerate(as_completed(pending), 1):
+        pending = [pool.submit(subprocess.run, [*command, '--worker-shard', str(index)], check=True)
+                   for index in range(workers)]
+        for future in as_completed(pending):
             future.result()
-            if finished % 8 == 0 or finished == len(jobs):
-                written = sum(1 for _ in (output / 'lab').glob('*/*/*.json'))
-                print(f'lab: {finished}/{len(jobs)} jobs, {written} checkpointed fits', flush=True)
 
 
 def main():
@@ -351,27 +397,29 @@ def main():
     parser.add_argument('--capture', type=Path, default=DEFAULT_CAPTURE)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--workers', type=int, default=1)
-    parser.add_argument('--detectors', default='32', help='Train-clean detector sample size, or all')
-    parser.add_argument('--methods', nargs='+', choices=METHODS, default=METHODS)
+    parser.add_argument('--detectors', default='32', help='Train-clean sample size, all train-clean pixels, or full camera')
+    parser.add_argument('--methods', nargs='+', choices=(*METHODS, *VARIANTS), default=METHODS)
     parser.add_argument('--arms', nargs='+', choices=CPU_LIMITS, default=tuple(CPU_LIMITS))
-    parser.add_argument('--worker-job', type=int, help=argparse.SUPPRESS)
+    parser.add_argument('--compact', action='store_true', help='Keep scores and status, omitting per-iteration histories')
+    parser.add_argument('--worker-shard', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.worker_job is not None:
-        run_worker(args.output, args.worker_job)
+    if args.worker_shard is not None:
+        run_worker(args.output, args.worker_shard, args.workers)
         return
     try:
-        count = 'all' if args.detectors == 'all' else int(args.detectors)
-        if args.workers < 1 or (count != 'all' and count < 1):
+        count = args.detectors if args.detectors in ('all', 'full') else int(args.detectors)
+        if args.workers < 1 or (isinstance(count, int) and count < 1):
             raise ValueError
     except ValueError:
-        parser.error('Workers and detector count must be positive. Detector count also accepts all.')
+        parser.error('Workers and detector count must be positive. Detector count also accepts all or full.')
     if any(os.environ.get(key) != '1' for key in BLAS_ENV):
         parser.error('Set OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and OMP_NUM_THREADS to 1.')
-    tasks = [(arm, method) for arm in CPU_LIMITS for method in METHODS
-             if arm in args.arms and method in args.methods and (arm == 'nominal' or method in MATCHED)]
+    tasks = [(arm, method) for arm in CPU_LIMITS for method in (*METHODS, *VARIANTS)
+             if arm in args.arms and method in args.methods and (arm == 'nominal' or method in (*MATCHED, *VARIANTS))]
     if not tasks:
         parser.error('The matched arm includes gs50 and wf50 as its GS and WF representatives.')
 
+    start = time.perf_counter()
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     info = prepare_capture(args.capture, count, output)
@@ -379,9 +427,11 @@ def main():
     code = [source, source.with_name('run_i12.py')] + sorted(
         (source.parents[1] / 'src' / 'tmbench').rglob('*.py')
     )
+    workers = min(args.workers, (len(info['detector_ids']) + PIXELS_PER_BLOCK - 1)//PIXELS_PER_BLOCK)
     identity = dict(
         code_sha256=file_hash(code), seed=SEED, tasks=[list(task) for task in tasks],
         solver_protocol='corrected', nominal_iterations=ITERATIONS, matched_iterations=MATCHED_ITERATIONS,
+        compact_checkpoints=args.compact, workers=workers,
         cpu_limits_seconds=CPU_LIMITS, assumed_training_noise_fraction=FRACTION,
         numpy=np.__version__, scipy=scipy.__version__, python=platform.python_version(),
         budget_note='Nominal iteration caps use corrected I12 settings with the original measured 35 s CPU cap. '
@@ -400,11 +450,21 @@ def main():
         write_json(identity_path, identity)
     pilot = make_pilot(output)
     count = len(info['detector_ids'])
-    jobs = family_jobs(output, count, tasks, pilot)
+    expected = count*len(tasks)
+    existing = sum(1 for _ in (output / 'lab').glob('*/*/*.json'))
     print(f'Lab capture: {info["train_probes"]} train, {info["test_probes"]} held out, '
-          f'{count} detectors, {count*len(tasks)} solver fits, {args.workers} workers.', flush=True)
-    run_lab_jobs(jobs, args.workers, output)
-    summarize(output, dict(**info, **identity, workers=args.workers), tasks, pilot)
+          f'{count} detectors, {expected} solver fits, {workers} workers. '
+          f'{existing} fits checkpointed before this invocation.', flush=True)
+    prepared = time.perf_counter()
+    run_lab_jobs(workers, output)
+    solved = time.perf_counter()
+    summarize(output, dict(**info, **identity), tasks, pilot)
+    timing = dict(setup_wall_seconds=prepared-start, workers_wall_seconds=solved-prepared,
+                  summary_wall_seconds=time.perf_counter()-solved, total_wall_seconds=time.perf_counter()-start,
+                  existing_fits=existing, planned_fits=expected, workers=workers)
+    timings_path = output / 'timing.json'
+    timings = read_json(timings_path) if timings_path.exists() else []
+    write_json(timings_path, [*timings, timing])
 
 
 if __name__ == '__main__':
