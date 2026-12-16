@@ -55,7 +55,7 @@ def file_hash(paths):
 
 
 @contextmanager
-def capture_directory(path):
+def capture_directory(path, optional_files=()):
     if path.is_dir():
         yield path
         return
@@ -69,6 +69,7 @@ def capture_directory(path):
         # Read only the expected capture files. Paths inside the ZIP are never extracted.
         names = ['metadata.json'] + [f'{stage}/{name}.npy'
                                      for stage in ('train', 'test') for name in ('frames', 'levels')]
+        names.extend(name for name in optional_files if (root / name).as_posix() in archive.namelist())
         for name in names:
             member = (root / name).as_posix()
             if archive.namelist().count(member) != 1:

@@ -109,6 +109,43 @@ class PatternTests(unittest.TestCase):
         self.assertLess(a.max(), 255)
         np.testing.assert_allclose(np.abs(levels_to_field(a)), 1.0)
 
+    def test_shaped_macropixels_preserve_phase_and_area_when_moved(self):
+        levels = np.array([27, 51, 174, 230], dtype=np.uint8)
+        for footprint in ("disk", "diamond", "hexagon"):
+            grid = MacropixelLayout(256, 256, 4, active_shape=(90, 90),
+                                    footprint=footprint, active_area=3600)
+            zigzag = MacropixelLayout(256, 256, 4, active_shape=(90, 90),
+                                      footprint=footprint, active_area=3600,
+                                      placement="zigzag", offset_pixels=16)
+            frame = zigzag.render(levels)
+            mask = zigzag.footprint_mask
+            self.assertEqual(np.count_nonzero(frame), 4 * 3600)
+            np.testing.assert_array_equal(mask, mask[::-1, ::-1])
+            for i, ((rows, cols), (grid_rows, grid_cols)) in enumerate(zip(zigzag.active_regions,
+                                                                          grid.active_regions)):
+                self.assertEqual(rows.start - grid_rows.start, 16 if i % 2 else -16)
+                self.assertEqual(cols, grid_cols)
+                region = frame[rows, cols]
+                self.assertTrue((region[~mask] == 0).all())
+                actual = region.copy()
+                first_biased = cols.start % 2
+                actual[:, first_biased::2] -= np.uint8(zigzag.bias_level)
+                self.assertTrue((actual[mask] == levels[i]).all())
+
+    def test_displaced_shapes_must_fit_within_cell(self):
+        with self.assertRaisesRegex(ValueError, "fit in each cell"):
+            MacropixelLayout(256, 256, 4, active_shape=(90, 90),
+                             placement="jittered", offset_pixels=17)
+
+    def test_explicit_positions_use_panel_carrier_and_reject_overlap(self):
+        layout = MacropixelLayout(64, 64, 2, active_shape=(8, 8),
+                                  mode_origins=((1, 3), (52, 55)))
+        frame = layout.render(np.array([33, 44], dtype=np.uint8), np.array([True, False]))
+        np.testing.assert_array_equal(frame[1, 3:11], [33, 161, 33, 161, 33, 161, 33, 161])
+        self.assertEqual(np.count_nonzero(frame), 64)
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            MacropixelLayout(64, 64, 2, active_shape=(8, 8), mode_origins=((1, 3), (2, 5)))
+
 
 class ReadoutTests(unittest.TestCase):
     def setUp(self):
@@ -171,6 +208,26 @@ class CaptureTests(unittest.TestCase):
         hw["slm"].update(height=256, width=256)
         hw["camera"].update(image_size_x=8, image_size_y=6)
         return hw
+
+    def test_regional_batches_preserve_combined_input_basis(self):
+        hardware = self._hardware()
+        protocol = {"pattern": dict(n_modes=4, max_level=255, gap_pixels=5, active_shape=(8, 8),
+                                   mode_origins=((0, 230), (16, 230), (230, 0), (230, 16))),
+                    "splits": {"train": dict(n_patterns=9, seed=14, mode_batches=((0, 2), (2, 4), (0, 4)),
+                                             batch_order=[1, 0, 2]),
+                               "test": dict(n_patterns=5, seed=15)}}
+        layout = layout_for(hardware, protocol)
+        slm, camera = open_devices(hardware, layout, simulate=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(run_capture(hardware, protocol, Path(tmp), slm, camera, progress=False), 0)
+            train = load_capture(Path(tmp), "train")
+            test = load_capture(Path(tmp), "test")
+            np.testing.assert_array_equal(train["probe_index"], [3, 4, 5, 0, 1, 2, 6, 7, 8])
+            np.testing.assert_array_equal(train["fields"] != 0, train["active_modes"])
+            np.testing.assert_array_equal(train["active_modes"][:3], [[False, False, True, True]] * 3)
+            self.assertTrue((test["fields"] != 0).all())
+            slm.write(layout.render(train["levels"][0], train["active_modes"][0]))
+            np.testing.assert_array_equal(camera.macropixel_field() != 0, train["active_modes"][0])
 
     def test_simulated_capture_round_trip(self):
         hw = self._hardware()

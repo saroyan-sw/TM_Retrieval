@@ -43,7 +43,8 @@ from .patterns import MacropixelLayout, grating_frame, levels_to_field, random_l
 from .readout import PRESETS, ReadoutSpec, detector_signal
 
 FORMAT = "tmbench.lab_capture.v2"
-PER_FRAME = ("frames", "slm_temperature_c", "timestamp_unix", "session", "levels", "probe_index")
+PER_FRAME = ("frames", "slm_temperature_c", "timestamp_unix", "session", "levels", "probe_index",
+             "active_modes")
 DEFAULT_CHECKPOINT_EVERY = 50
 
 
@@ -53,11 +54,18 @@ def read_json(path: Path) -> dict:
 
 def layout_for(hardware: dict, protocol: dict) -> MacropixelLayout:
     pattern = protocol["pattern"]
+    active_shape = pattern.get("active_shape")
+    origins = pattern.get("mode_origins")
     return MacropixelLayout(
         slm_height=hardware["slm"]["height"], slm_width=hardware["slm"]["width"],
         n_modes=pattern["n_modes"], gap_pixels=pattern["gap_pixels"],
         segment_factor=pattern.get("segment_factor", 1.0),
         bias_level=pattern.get("bias_level", 128),
+        active_shape=tuple(active_shape) if active_shape is not None else None,
+        footprint=pattern.get("footprint", "rectangle"), active_area=pattern.get("active_area"),
+        placement=pattern.get("placement", "grid"), offset_pixels=pattern.get("offset_pixels", 0),
+        placement_seed=pattern.get("placement_seed", 0),
+        mode_origins=tuple(map(tuple, origins)) if origins is not None else None,
     )
 
 
@@ -157,10 +165,11 @@ def capture_split(slm, camera, render, start, n, warmup_frames, store, session,
     for k in range(start, min(start + warmup_frames, n)):
         slm.write(render(k))
         camera.grab()
+    unix_start, clock_start = time.time(), time.perf_counter()
     for k in range(start, n):
         slm.write(render(k))
         store.frames[k] = camera.grab()
-        store.timestamp_unix[k] = time.time()
+        store.timestamp_unix[k] = unix_start + (time.perf_counter() - clock_start)
         store.slm_temperature_c[k] = slm.temperature()
         store.session[k] = session
         store.done = k + 1
@@ -249,6 +258,32 @@ def _has_repeats(protocol: dict) -> bool:
     return repeats.get("n_probes", 0) > 0 and repeats.get("n_cycles", 0) > 0
 
 
+def _probe_stage(name: str, split: dict, pattern: dict, layout: MacropixelLayout) -> dict:
+    n_modes, n_probes = pattern["n_modes"], split["n_patterns"]
+    levels = random_levels(n_probes, n_modes, pattern["max_level"], split["seed"])
+    active = None
+    save = {}
+    if "mode_batches" in split:
+        ranges = split["mode_batches"]
+        order = split.get("batch_order", list(range(len(ranges))))
+        if (not ranges or n_probes % len(ranges) or sorted(order) != list(range(len(ranges)))
+                or layout.mode_origins is None):
+            raise ValueError("Mode batches require explicit origins, equally sized batches and a batch permutation")
+        batch_size = n_probes // len(ranges)
+        masks = np.zeros((len(ranges), n_modes), dtype=bool)
+        for batch, (start, stop) in enumerate(ranges):
+            if type(start) is not int or type(stop) is not int or not 0 <= start < stop <= n_modes:
+                raise ValueError("Mode batches must specify nonempty ranges within the mode vector")
+            masks[batch, start:stop] = True
+        indices = np.arange(n_probes).reshape(len(ranges), batch_size)[order].ravel()
+        levels = levels[indices]
+        active = np.repeat(masks[order], batch_size, axis=0)
+        save.update(active_modes=active, probe_index=indices)
+    return {"name": name, "kind": "probes", "n": n_probes, "levels": levels,
+            "render": lambda k: layout.render(levels[k], active[k] if active is not None else None),
+            "save": {"levels": levels, **save}, "report": {"seed": split["seed"]}}
+
+
 def _stages(protocol: dict, layout: MacropixelLayout) -> list[dict]:
     """Ordered capture stages: dark, repeat_start, protocol splits, repeat_end."""
     pattern = protocol["pattern"]
@@ -265,11 +300,7 @@ def _stages(protocol: dict, layout: MacropixelLayout) -> list[dict]:
     for name, split in protocol["splits"].items():
         if name.startswith(("dark", "repeat_")):
             raise ValueError(f"Split name {name!r} is reserved")
-        levels = random_levels(split["n_patterns"], pattern["n_modes"], pattern["max_level"],
-                               split["seed"])
-        stages.append({"name": name, "kind": "probes", "n": len(levels), "levels": levels,
-                       "render": lambda k, levels=levels: layout.render(levels[k]),
-                       "save": {"levels": levels}, "report": {"seed": split["seed"]}})
+        stages.append(_probe_stage(name, split, pattern, layout))
     if "end" in at:
         stages.append(_repeat_stage(protocol, layout, "repeat_end"))
     _check_distinct(protocol, stages)
@@ -302,7 +333,14 @@ def _check_distinct(protocol: dict, stages: list[dict]) -> None:
         else:
             rows = stage["levels"]
             group = "repeat probes" if stage["kind"] == "repeat" else stage["name"]
-        groups.setdefault(group, set()).update(row.tobytes() for row in rows)
+        active = stage["save"].get("active_modes")
+        keys = groups.setdefault(group, set())
+        if active is None:
+            keys.update(b"full" + row.tobytes() for row in rows)
+        else:
+            for row, mask in zip(rows, active):
+                prefix = b"full" if mask.all() else b"partial" + np.packbits(mask).tobytes()
+                keys.add(prefix + row[mask].tobytes())
     names = list(groups)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -562,7 +600,7 @@ def load_capture(path: Path, split: str, readout: str | ReadoutSpec = "legacy_no
         value = np.load(file)
         arrays[file.stem] = value[:n] if file.stem in PER_FRAME else value
     return {
-        "fields": levels_to_field(arrays["levels"]) if "levels" in arrays else None,
+        "fields": levels_to_field(arrays["levels"], arrays.get("active_modes")) if "levels" in arrays else None,
         "signal": detector_signal(arrays["frames"], spec) if n else np.zeros((0, 0)),
         "readout": spec.describe(),
         "status": report["status"],

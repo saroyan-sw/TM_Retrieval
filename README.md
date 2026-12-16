@@ -265,3 +265,9 @@ The archived audit reports pooled held-out relative amplitude residuals of
 0.382 for GS and 0.358 for prVAMP. It evaluates the released coefficients;
 it does not independently refit the 64x64 transmission matrix. See
 [replication status](docs/paper_replication_status.md) for that distinction.
+
+## Meadowlark geometry experiments
+
+The [geometry experiment protocol](docs/slm_geometry_experiments.md) describes
+the 24-condition placement and footprint sweep, the matched capture scorer,
+and the design for real-time adaptive phase-probe batches.

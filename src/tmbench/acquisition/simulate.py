@@ -13,6 +13,8 @@ import numpy as np
 
 from .patterns import LEVELS_PER_2PI, MacropixelLayout
 
+PHASE_BY_LEVEL = np.exp(2j * np.pi * np.arange(256) / LEVELS_PER_2PI)
+
 
 class SimulatedSLM:
     def __init__(self, hardware: dict):
@@ -74,22 +76,18 @@ class SimulatedCamera:
 
     def macropixel_field(self) -> np.ndarray:
         """Mean complex field over each macropixel's active area."""
-        lay = self._layout
-        top, left = lay.origin
-        rows, cols = lay.grid
-        field = np.empty(rows * cols, dtype=complex)
-        phase = np.exp(2j * np.pi * self._slm.last_frame.astype(float) / LEVELS_PER_2PI)
-        # The +128 column grating sends the probe into the first diffraction
-        # order; demodulate it with the alternating column sign.
-        phase[:, 1::2] *= -1
-        for k in range(rows * cols):
-            i, j = divmod(k, cols)
-            r0 = top + i * lay.block_height + lay.gap_pixels
-            c0 = left + j * lay.block_width + lay.gap_pixels
-            r1 = top + (i + 1) * lay.block_height
-            c1 = left + (j + 1) * lay.block_width
-            field[k] = phase[r0:r1, c0:c1].mean()
-        return field[:lay.n_modes]
+        field = np.empty(self._layout.n_modes, dtype=complex)
+        mask = self._layout.footprint_mask
+        for mode, (rows, cols) in enumerate(self._layout.active_regions):
+            levels = self._slm.last_frame[rows, cols]
+            if self._layout.mode_origins is not None and not levels.any():
+                field[mode] = 0
+                continue
+            phase = PHASE_BY_LEVEL[levels]
+            # Demodulate the first diffraction order with the alternating column sign.
+            phase[:, (1 - cols.start % 2)::2] *= -1
+            field[mode] = (phase[mask] if mask is not None else phase).mean()
+        return field
 
     def grab(self) -> np.ndarray:
         if self._triggered:
