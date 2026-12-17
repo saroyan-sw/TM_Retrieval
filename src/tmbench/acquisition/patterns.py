@@ -83,7 +83,7 @@ class MacropixelLayout:
     def __post_init__(self):
         if not 0 < self.segment_factor <= 1:
             raise ValueError("segment_factor must be in (0, 1]")
-        if min(self.block_height, self.block_width) <= self.gap_pixels:
+        if self.mode_origins is None and min(self.block_height, self.block_width) <= self.gap_pixels:
             rows, cols = self.grid
             raise ValueError(
                 f"{rows}x{cols} macropixels of {self.block_height}x{self.block_width} px "

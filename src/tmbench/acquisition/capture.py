@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 from numpy.lib.format import open_memmap
 
-from .patterns import MacropixelLayout, grating_frame, levels_to_field, random_levels
+from .patterns import LEVELS_PER_2PI, MacropixelLayout, grating_frame, levels_to_field, random_levels
 from .readout import PRESETS, ReadoutSpec, detector_signal
 
 FORMAT = "tmbench.lab_capture.v2"
@@ -215,10 +215,25 @@ def _drift(start: dict, later: dict) -> dict | None:
             "elapsed_s": float(np.nanmax(later["timestamp_unix"]) - np.nanmax(start["timestamp_unix"]))}
 
 
+def _phase_commands(pattern: dict, stage: dict, count: int, seed: int) -> np.ndarray:
+    n_modes, max_level = pattern["n_modes"], pattern["max_level"]
+    levels = random_levels(count, n_modes, max_level, seed)
+    start = stage.get("relative_phase_start")
+    if start is None:
+        return levels
+    if (n_modes < 2 or max_level != LEVELS_PER_2PI or type(start) is not int
+            or not 0 <= start <= LEVELS_PER_2PI - count or "relative_phase_seed" not in pattern):
+        raise ValueError("Relative-phase samples require two or more modes and a valid 255-level pool slice")
+    order = np.random.default_rng(pattern["relative_phase_seed"]).permutation(LEVELS_PER_2PI)
+    # Preserve the random global phase while sampling the first mode pair without replacement.
+    levels[:, 1] = (levels[:, 0].astype(int) + order[start:start + count]) % LEVELS_PER_2PI
+    return levels
+
+
 def _check_levels(protocol: dict) -> np.ndarray:
     pattern = protocol["pattern"]
-    return random_levels(1, pattern["n_modes"], pattern["max_level"],
-                         protocol["dark"].get("check_seed", 0))[0]
+    dark = protocol["dark"]
+    return _phase_commands(pattern, dark, 1, dark.get("check_seed", 0))[0]
 
 
 def _dark_stage(protocol: dict, layout: MacropixelLayout, name: str) -> dict:
@@ -233,8 +248,7 @@ def _dark_stage(protocol: dict, layout: MacropixelLayout, name: str) -> dict:
 
 def _repeat_stage(protocol: dict, layout: MacropixelLayout, name: str) -> dict:
     pattern, repeats = protocol["pattern"], protocol["repeats"]
-    probes = random_levels(repeats["n_probes"], pattern["n_modes"], pattern["max_level"],
-                           repeats["seed"])
+    probes = _phase_commands(pattern, repeats, repeats["n_probes"], repeats["seed"])
     # Each cycle shows every probe once, so repeats are spread over the stage.
     # The order inside a cycle is shuffled (seeded): with a fixed 0,1,2,... order
     # a camera lagging one probe behind would look exactly like a correct one.
@@ -260,7 +274,7 @@ def _has_repeats(protocol: dict) -> bool:
 
 def _probe_stage(name: str, split: dict, pattern: dict, layout: MacropixelLayout) -> dict:
     n_modes, n_probes = pattern["n_modes"], split["n_patterns"]
-    levels = random_levels(n_probes, n_modes, pattern["max_level"], split["seed"])
+    levels = _phase_commands(pattern, split, n_probes, split["seed"])
     active = None
     save = {}
     if "mode_batches" in split:

@@ -229,6 +229,25 @@ class CaptureTests(unittest.TestCase):
             slm.write(layout.render(train["levels"][0], train["active_modes"][0]))
             np.testing.assert_array_equal(camera.macropixel_field() != 0, train["active_modes"][0])
 
+    def test_two_mode_capture_keeps_relative_phase_sets_disjoint(self):
+        hardware = self._hardware()
+        protocol = {
+            "pattern": dict(n_modes=2, max_level=255, gap_pixels=128, relative_phase_seed=9,
+                            active_shape=(16, 16), mode_origins=((20, 30), (20, 174))),
+            "splits": dict(train=dict(n_patterns=128, seed=42, relative_phase_start=0),
+                           test=dict(n_patterns=64, seed=40, relative_phase_start=128)),
+        }
+        layout = layout_for(hardware, protocol)
+        slm, camera = open_devices(hardware, layout, simulate=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            self.assertEqual(run_capture(hardware, protocol, path, slm, camera, progress=False), 0)
+            train = load_capture(path, "train")["levels"].astype(int)
+            test = load_capture(path, "test")["levels"].astype(int)
+        levels = np.concatenate((train, test))
+        self.assertEqual(len(np.unique((levels[:, 1] - levels[:, 0]) % 255)), 192)
+        np.testing.assert_array_equal(train[:, 0], random_levels(128, 2, 255, 42)[:, 0])
+
     def test_simulated_capture_round_trip(self):
         hw = self._hardware()
         layout = layout_for(hw, PROTOCOL)

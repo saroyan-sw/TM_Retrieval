@@ -1,14 +1,18 @@
 """Prepare and score matched Meadowlark macropixel geometry captures."""
 
 import argparse
+import json
 from pathlib import Path
 import time
+from zipfile import ZipFile
 
 import numpy as np
 
 from run_lab_benchmark import capture_directory, valid_counts
+from slm_factorial import SIZES, factorial_conditions, factorial_controls, plot_factorial
+from slm_placement_variants import placement_conditions, plot_placement
 from tmbench.acquisition.capture import layout_for, read_json
-from tmbench.acquisition.patterns import LEVELS_PER_2PI, PLACEMENTS, levels_to_field
+from tmbench.acquisition.patterns import LEVELS_PER_2PI, PLACEMENTS, levels_to_field, random_levels
 from tmbench.acquisition.readout import POLARIZATION_OFFSETS
 from tmbench.benchmark import prediction_metrics
 from tmbench.fit import write_json
@@ -28,6 +32,10 @@ FOOTPRINTS = {
 }
 BUDGETS = (100, 200, 300, 400, 500, 600)
 REGIONAL_BUDGETS = (*BUDGETS, 700, 800)
+PLACEMENT_BUDGETS = (16, 32, 64, 80, 96, 128)
+TEST_PROBES = 200
+PLACEMENT_TEST_PROBES = 64
+VARIABLE_MODE_SUITES = ("factorial", "placement")
 
 
 def grid_origins(pitch, start, count=8):
@@ -78,7 +86,11 @@ def spatial_conditions():
     return conditions
 
 
-def protocol_definitions(suite):
+def protocol_definitions(suite, block=0):
+    if suite == "placement":
+        return placement_conditions(block)
+    if suite == "factorial":
+        return factorial_conditions()
     if suite == "geometry":
         return {f"{placement}_{shape}": (placement, dict(
             active_shape=bounds, footprint=footprint, active_area=3600, placement=placement,
@@ -96,23 +108,74 @@ def protocol_definitions(suite):
             for name in ("regional_alternating", "regional_grouped", "regional_mixed")}
 
 
-def prepare(output, block, plot, suite="geometry"):
+def factorial_seed_base(block):
+    """Reserve disjoint probe sets up to global phase, even in the four-mode basis."""
+    rng = np.random.default_rng([20261217, block])
+    base = 100 * block
+    while True:
+        counts = (BUDGETS[-1], TEST_PROBES, 5, 1)
+        offsets = (42, 40, 7, 0)
+        for count in SIZES:
+            levels = np.concatenate([random_levels(n, count**2, LEVELS_PER_2PI, base + offset)
+                                     for n, offset in zip(counts, offsets)]).astype(int)
+            if len(np.unique((levels - levels[:, :1]) % LEVELS_PER_2PI, axis=0)) != len(levels):
+                break
+        else:
+            return base
+        base = 100 * int(rng.integers(1_000_000, 2**32))
+
+
+def combined_layout_archive(output):
+    destination = output / "slm_all_layout_images.zip"
+    temporary = destination.with_suffix(".tmp")
+    with ZipFile(temporary, "w") as combined:
+        for name in ("slm_layout_images.zip", "slm_placement_images.zip"):
+            with ZipFile(output / name) as source:
+                for member in source.namelist():
+                    combined.writestr(member, source.read(member))
+    temporary.replace(destination)
+
+
+def prepare(output, block, plot, suite="geometry", append=False):
+    manifest_name = "manifest.json"
+    if append:
+        base = read_json(output / manifest_name)
+        if suite != "placement" or base["suite"] != "factorial" or base["block"] != block:
+            raise ValueError("Append the placement suite to a factorial folder from the same block")
+        manifest_name = "manifest_placement.json"
     hardware = read_json(HARDWARE)
     protocols = {}
     layouts = {}
-    definitions = protocol_definitions(suite)
-    for name, (family, pattern, control) in definitions.items():
+    definitions = protocol_definitions(suite, block)
+    seed_base = factorial_seed_base(block) if suite == "factorial" else 100 * block
+    for name, (family, pattern, comparison) in definitions.items():
         protocol = read_json(BASE_PROTOCOL)
+        control = comparison
+        if suite == "factorial":
+            control = None
+        elif suite == "placement":
+            control = comparison["control"]
         protocol.update(protocol_id=name, geometry_block=block, geometry_suite=suite,
                         geometry_family=family, geometry_control=control,
                         notes="Matched geometry sweep on the Meadowlark phase SLM")
+        if suite in VARIABLE_MODE_SUITES:
+            protocol["geometry_factors"] = comparison
         protocol["pattern"].update(pattern, placement_seed=block)
-        protocol["dark"].update(n_frames=25, check_seed=100 * block)
-        protocol["repeats"].update(n_cycles=8, seed=100 * block + 7)
+        protocol["dark"].update(n_frames=25, check_seed=seed_base)
+        protocol["repeats"].update(n_cycles=8, seed=seed_base + 7)
         train = protocol["splits"]["train"]
-        train.update(n_patterns=BUDGETS[-1], seed=100 * block + 42)
-        protocol["splits"]["test"].update(n_patterns=200, seed=100 * block + 40)
-        if suite == "regional":
+        train.update(n_patterns=BUDGETS[-1], seed=seed_base + 42)
+        test = protocol["splits"]["test"]
+        test.update(n_patterns=TEST_PROBES, seed=seed_base + 40)
+        if suite == "placement":
+            train_count = PLACEMENT_BUDGETS[-1]
+            test_count = PLACEMENT_TEST_PROBES
+            protocol["pattern"]["relative_phase_seed"] = seed_base + 9
+            train.update(n_patterns=train_count, relative_phase_start=0)
+            test.update(n_patterns=test_count, relative_phase_start=train_count)
+            protocol["repeats"]["relative_phase_start"] = train_count + test_count
+            protocol["dark"]["relative_phase_start"] = train_count + test_count + protocol["repeats"]["n_probes"]
+        elif suite == "regional":
             top, bottom, both = (0, 64), (64, 128), (0, 128)
             # Alternate which corner leads by lab block while keeping canonical probe IDs fixed.
             first, second = (top, bottom) if block % 2 == 0 else (bottom, top)
@@ -124,17 +187,33 @@ def prepare(output, block, plot, suite="geometry"):
                 train["mode_batches"] = [both] * 8
         layouts[name] = layout_for(hardware, protocol)
         protocols[name] = protocol
-    output.mkdir(parents=True, exist_ok=False)
     conditions = {name: f"{name}.json" for name in protocols}
+    if append:
+        for name, protocol in protocols.items():
+            path = output / conditions[name]
+            if path.exists() and json.dumps(read_json(path), sort_keys=True) != json.dumps(protocol, sort_keys=True):
+                raise ValueError(f"Existing protocol has different contents: {path}")
+    else:
+        output.mkdir(parents=True, exist_ok=False)
     for name, protocol in protocols.items():
-        write_json(output / conditions[name], protocol)
+        path = output / conditions[name]
+        if not path.exists():
+            write_json(path, protocol)
     rng = np.random.default_rng([20261216, block])
     order = rng.permutation(list(conditions)).tolist()
-    write_json(output / "manifest.json", dict(block=block, suite=suite, capture_order=order,
-                                              protocols=conditions))
+    manifest = dict(block=block, suite=suite, capture_order=order, protocols=conditions)
+    if suite in VARIABLE_MODE_SUITES:
+        manifest["factors"] = {name: protocol["geometry_factors"] for name, protocol in protocols.items()}
+    write_json(output / manifest_name, manifest)
     if plot:
         if suite == "geometry":
             plot_layouts(output / "layouts.png", layouts)
+        elif suite == "factorial":
+            plot_factorial(output, layouts, definitions)
+        elif suite == "placement":
+            plot_placement(output, layouts, definitions)
+            if append and (output / "slm_layout_images.zip").exists():
+                combined_layout_archive(output)
         else:
             plot_new_layouts(output, layouts, suite)
     print(f"Prepared {len(conditions)} protocols in {output}")
@@ -284,6 +363,8 @@ def validate_pairing(captures, budgets):
     names = set()
     settings = reference["metadata"]
     suite = settings["protocol"].get("geometry_suite", "geometry")
+    variable_modes = suite in VARIABLE_MODE_SUITES
+    by_modes = {}
     for capture in captures:
         metadata = capture["metadata"]
         if capture["name"] in names:
@@ -297,8 +378,13 @@ def validate_pairing(captures, budgets):
                 or metadata["protocol"].get("geometry_suite", "geometry") != suite
                 or metadata["protocol"].get("geometry_block") != settings["protocol"].get("geometry_block")):
             raise ValueError("Use captures from the same hardware settings and experiment block")
+        mode_count = capture["train"]["levels"].shape[1]
+        matched = by_modes.setdefault(mode_count, capture) if variable_modes else reference
         for name in ("train", "test"):
-            probe, control = capture[name], reference[name]
+            probe, control = capture[name], matched[name]
+            if variable_modes and (len(probe["levels"]) != len(reference[name]["levels"])
+                    or metadata["splits"][name]["seed"] != settings["splits"][name]["seed"]):
+                raise ValueError("Captures must have equal probe counts and seeds across mode counts")
             if suite == "regional" and name == "train":
                 matches = np.array_equal(probe["levels"][np.argsort(probe["probe_ids"])],
                                          control["levels"][np.argsort(control["probe_ids"])])
@@ -345,6 +431,8 @@ def paired_differences(results):
     by_name = {entry["name"]: entry["curve"] for entry in results}
     differences = []
     controls = {entry["name"]: [entry["control"]] for entry in results if entry["control"]}
+    controls.update({entry["name"]: factorial_controls(entry["factors"])
+                     for entry in results if entry["factors"] and "distribution" in entry["factors"]})
     for placement in PLACEMENTS:
         for shape in FOOTPRINTS:
             controls[f"{placement}_{shape}"] = [f"grid_{shape}", f"{placement}_square"]
@@ -368,15 +456,18 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
     captures = [load_measurements(path, detector_count, channel) for path in paths]
     suite = captures[0]["metadata"]["protocol"].get("geometry_suite", "geometry")
     regional = suite == "regional"
+    support_by_budget = regional or suite == "placement"
     if budgets is None:
-        budgets = REGIONAL_BUDGETS if regional else BUDGETS
+        budgets = {"regional": REGIONAL_BUDGETS, "placement": PLACEMENT_BUDGETS}.get(suite, BUDGETS)
+        if suite == "placement":
+            largest_basis = max(c["train"]["levels"].shape[1] for c in captures)
+            budgets = tuple(budget for budget in budgets if budget > largest_basis)
+            if not budgets:
+                raise ValueError("The largest basis exceeds the default calibration budgets")
     validate_pairing(captures, budgets)
     detector_ids = captures[0]["detector_ids"]
     train_mask, test_mask = (np.logical_and.reduce([c[name]["valid"] for c in captures])
                              for name in ("train", "test"))
-    # The extra fitted coefficient represents a coherent static field at each detector.
-    test = levels_to_field(captures[0]["test"]["levels"], captures[0]["test"]["active"])
-    test = np.column_stack((test, np.ones(len(test))))
     valid_test = np.logical_and.reduce([(c["test"]["intensity"] * test_mask).sum(axis=0) > 0 for c in captures])
     common_by_budget = {budget: valid_test.copy() for budget in budgets}
     fitted = {}
@@ -384,6 +475,7 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
         train_data = capture["train"]
         active = train_data["active"]
         train = levels_to_field(train_data["levels"], active)
+        # The extra fitted coefficient represents a coherent static field at each detector.
         train = np.column_stack((train, np.ones(len(train))))
         bridge = active.all(axis=1) if regional else None
         valid_train = train_data["valid"] if regional else train_mask
@@ -393,15 +485,19 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
                                   bridge[:budget] if regional else None)
             fitted[capture["name"], budget] = fit
             common_by_budget[budget] &= [estimate is not None for estimate in fit[0]]
-    common = (np.logical_or.reduce(list(common_by_budget.values())) if regional else
+    common = (np.logical_or.reduce(list(common_by_budget.values())) if support_by_budget else
               np.logical_and.reduce(list(common_by_budget.values())))
-    if not regional:
+    if not support_by_budget:
         common_by_budget = {budget: common for budget in budgets}
 
     results = []
     for capture in captures:
         curve = []
         observed = np.sqrt(capture["test"]["intensity"])
+        test_data = capture["test"]
+        test = levels_to_field(test_data["levels"], test_data["active"])
+        mode_count = test.shape[1]
+        test = np.column_stack((test, np.ones(len(test))))
         timestamps = capture["timestamps"]
         valid_train = capture["train"]["valid"] if regional else train_mask
         for budget in budgets:
@@ -417,7 +513,8 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
             energy = sum(row["energy"] for row in rows)
             relative = np.sqrt(sum(row["squared_error"] for row in rows) / energy) if energy else None
             baseline = np.sqrt(sum(row["baseline_squared_error"] for row in rows) / energy) if energy else None
-            curve.append(dict(train_probes=budget, relative_amplitude_residual=relative,
+            curve.append(dict(train_probes=budget, probes_per_mode=budget / mode_count,
+                              relative_amplitude_residual=relative,
                               mean_intensity_baseline_residual=baseline, fit_seconds=fit_seconds,
                               train_first_to_last_frame_seconds=float(timestamps[budget - 1] - timestamps[0])
                               if timestamps is not None else None,
@@ -431,6 +528,7 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
         results.append(dict(name=capture["name"], source=capture["source"], layout=metadata["layout"],
                             family=protocol.get("geometry_family", metadata["layout"].get("placement", "archive")),
                             control=protocol.get("geometry_control"),
+                            factors=protocol.get("geometry_factors"),
                             started=metadata["started"], sessions=len(metadata["sessions"]),
                             drift=metadata.get("drift"),
                             quality={name: {key: metadata["splits"][name].get(key)
@@ -443,9 +541,9 @@ def score(paths, budgets, detector_count, channel, iterations, starts):
                 common_row_coverage=float(common.mean()),
                 common_detector_ids_by_budget={str(budget): np.asarray(detector_ids)[support].tolist()
                                                for budget, support in common_by_budget.items()},
-                common_train_observations={str(budget): int(train_mask[:budget, common].sum())
-                                           for budget in budgets} if not regional else None,
-                test_probes=len(test), dark_subtracted=captures[0]["subtracted_dark"],
+                common_train_observations={str(budget): int(train_mask[:budget, support].sum())
+                                           for budget, support in common_by_budget.items()} if not regional else None,
+                test_probes=len(captures[0]["test"]["levels"]), dark_subtracted=captures[0]["subtracted_dark"],
                 calibration=dict(solver="Gerchberg–Saxton with coherent background", iterations=iterations,
                                  starts=starts, selection="lowest training residual"),
                 captures=results, paired_differences=paired_differences(results))
@@ -457,12 +555,18 @@ def plot_curves(path, summary):
     groups = {}
     for entry in summary["captures"]:
         groups.setdefault(entry["family"], []).append(entry)
-    fig, axes = plt.subplots(1, len(groups), figsize=(4 * len(groups), 4), layout="constrained",
+    variable_modes = summary["suite"] in VARIABLE_MODE_SUITES
+    cols = min(len(groups), 5) if variable_modes else len(groups)
+    rows = (len(groups) + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows), layout="constrained",
                              sharey=True, squeeze=False)
     colors = dict(zip(FOOTPRINTS, plt.get_cmap("tab10").colors))
-    for ax, (placement, entries) in zip(axes[0], groups.items()):
+    for ax, (placement, entries) in zip(axes.flat, groups.items()):
         for entry in entries:
             shape = entry["name"].removeprefix(f"{placement}_")
+            if summary["suite"] == "factorial":
+                factors = entry["factors"]
+                shape = f"{factors['modes']} modes · {factors['padding']}"
             curve = entry["curve"]
             ax.plot([point["train_probes"] for point in curve],
                     [np.nan if point["relative_amplitude_residual"] is None
@@ -476,7 +580,9 @@ def plot_curves(path, summary):
         ax.set_title(placement[0].upper() + placement[1:])
         ax.set_xlabel("Training probes")
         ax.grid(alpha=.2)
-        ax.legend()
+        ax.legend(fontsize="small" if variable_modes else None)
+    for ax in axes.ravel()[len(groups):]:
+        ax.set_visible(False)
     axes[0, 0].set_ylabel("Held-out relative amplitude residual")
     fig.suptitle(f"{summary['device']} · {len(summary['common_detector_ids'])} common detector rows")
     fig.savefig(path, dpi=180)
@@ -489,8 +595,10 @@ def main():
     prep = commands.add_parser("prepare", help="Write one block of matched acquisition protocols")
     prep.add_argument("--output", type=Path, required=True)
     prep.add_argument("--block", type=int, default=0)
-    prep.add_argument("--suite", choices=("geometry", "spatial", "size", "regional"), default="geometry")
+    prep.add_argument("--suite", choices=("geometry", "spatial", "size", "regional", "factorial", "placement"),
+                      default="geometry")
     prep.add_argument("--plot", action="store_true")
+    prep.add_argument("--append", action="store_true", help="Add placements to an existing factorial folder")
     metrics = commands.add_parser("score", help="Compare completed captures on held-out probes")
     metrics.add_argument("captures", type=Path, nargs="+")
     metrics.add_argument("--output", type=Path, required=True)
@@ -504,7 +612,7 @@ def main():
     if args.command == "prepare":
         if args.block < 0:
             parser.error("--block must be nonnegative")
-        prepare(args.output, args.block, args.plot, args.suite)
+        prepare(args.output, args.block, args.plot, args.suite, append=args.append)
         return
     if min(*(args.budgets or []), args.detectors, args.iterations, args.starts) < 1:
         parser.error("Budgets, detectors, iterations and starts must be positive")

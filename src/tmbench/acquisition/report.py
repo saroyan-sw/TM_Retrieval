@@ -233,16 +233,23 @@ def capture_report(path: Path, full_protocol: dict | None = None) -> dict:
             f"{contrast:.2f}", "about 1 = fully developed speckle; low suggests unmodulated "
             "light or speckle grains smaller than a pixel")
 
-        # Stuck / duplicated frames: consecutive different probes should be unrelated.
+        # Very small bases can produce similar speckle for distinct adjacent probes.
         if len(flat) > 2:
             x = flat - flat.mean(axis=0)
             norms = np.linalg.norm(x, axis=1)
             x = x / np.where(norms == 0, 1, norms)[:, None]
             consecutive = np.sum(x[1:] * x[:-1], axis=1)
             stuck = int((consecutive > t["stuck_corr"]).sum())
-            add("Stuck frames", FAIL if stuck else PASS,
-                f"{stuck} (median neighbour corr {np.median(consecutive):.2f})",
-                "consecutive frames of different probes should be unrelated")
+            small_basis = train["fields"] is not None and train["fields"].shape[1] <= 4
+            if small_basis:
+                identical = int(np.all(frames[1:] == frames[:-1], axis=(1, 2)).sum())
+                add("Stuck frames", FAIL if identical else WARN if stuck else PASS,
+                    f"{identical} identical, {stuck} highly correlated",
+                    "Distinct probes in a small basis can give similar frames. Check repeat-probe alignment.")
+            else:
+                add("Stuck frames", FAIL if stuck else PASS,
+                    f"{stuck} (median neighbour corr {np.median(consecutive):.2f})",
+                    "consecutive frames of different probes should be unrelated")
 
         # Timing
         ts = train["timestamp_unix"]

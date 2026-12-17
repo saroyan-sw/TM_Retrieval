@@ -1,6 +1,8 @@
 # Meadowlark macropixel geometry experiments
 
-Measure how physical macropixel placement and footprint affect the number of probes and elapsed time needed to calibrate a transmission matrix (TM). Each condition uses the same logical 8 × 8 phase-probe vectors. Placement changes the physical pixels controlled by each input coefficient.
+Measure how physical macropixel placement and footprint affect the number of probes and elapsed time needed to calibrate a transmission matrix (TM). Conditions with the same mode count use paired logical phase-probe vectors. Placement changes the physical pixels controlled by each input coefficient.
+
+The lab archive and the new study answer different questions about the input patterns. [Original phase controls, hypotheses, and comparison plan](slm_experiment_question.md)
 
 ## Geometry sweep
 
@@ -29,6 +31,42 @@ Set `--suite spatial` in `prepare` for a 24-condition block, with 64 square macr
 | Distribution | Spread grid, compact center, each of the four corners, four corner clusters, filled disk, and annulus | Each footprint is a 56 × 56 square. Corner arrays are translations of the compact centered array |
 
 The size series controls center pitch in one comparison and inter-block gap in the other. Size, spacing, and array extent are geometrically linked, so use both curves to interpret a size trend. The disk and annulus use a square sampling lattice inside circular regions. The annulus leaves the center empty. Equal physical area in the distribution sweep holds the number of addressed SLM pixels fixed. Camera throughput can still change if a layout samples a different part of the illumination profile. Compare the held-out residual together with brightness, clipping, and drift under the shared exposure. `prepare --plot` produces individual previews for size, padding, and distribution.
+
+## Crossed sweep with fewer, larger macropixels
+
+Use `--suite factorial` for all 108 combinations of the four mode-count and size pairs, three padding levels, and nine distributions. The size pairs fit all nine distributions, including the corners of the 1,024 × 1,024 SLM.
+
+| Macropixels | Square side |
+| --- | --- |
+| 64 (8 × 8 for regular grids) | 32 px |
+| 36 (6 × 6) | 52 px |
+| 16 (4 × 4) | 96 px |
+| 4 (2 × 2) | 224 px |
+
+The padding levels are 0, 16, and 32 pixels. They give the exact neighboring gap in the compact grids and corner strips. The spread, clustered, disk, and ring layouts can have wider spacing from their placements. Each protocol and image sheet reports the minimum gap along the axes that separate the closest squares. The nine distributions are the spread grid, compact center, all four corners individually, four corner groups, a disk, and a ring. The four-mode disk and ring use four sites on the cardinal axes at different radii.
+
+The suite also includes 12 full-panel reference grids with 64, 36, 16, or 4 modes, crossed with gaps of 0, 32, and 96 pixels. They use the largest even-sided squares that fit across the SLM for each gap. With zero gap, the 16-mode grid uses 256 × 256 squares and the four-mode grid uses 512 × 512 squares. The four-mode reference with 96 pixels of padding uses 464 × 464 squares. At a given mode count and padding, the main factorial conditions share a square size and the full-panel reference uses its own size.
+
+`prepare --plot` writes one sheet per distribution and for the full-panel reference, plus 120 individual 1,024 × 1,024 PNGs in `slm_layout_images.zip`. Use `geometry_factors` in each protocol or `factors` in the manifest to select conditions programmatically. Scores compare fixed exposure budgets and report probes per mode for comparisons across different TM dimensions. The full-panel references show the effect of changing mode count and block size over the whole aperture. The factorial sweep tests that tradeoff across different placements and padding levels.
+
+## Wide gaps, corner pairs, and irregular positions
+
+Use `--suite placement` for 86 additional conditions. To put them in the same folder as the 120 factorial layouts, use `--suite placement --append` with the original output path and block number. `manifest.json` lists the factorial acquisition plan and `manifest_placement.json` lists the placement acquisition plan. Use the corresponding manifest for each scoring run. `--plot` writes the combined image archive to `slm_all_layout_images.zip` when the factorial image archive is present.
+
+Each PNG shows the complete SLM. Gap labels give the shortest straight-line distance between the edges of any two blocks, in SLM pixels.
+
+| Family | Conditions |
+| --- | --- |
+| Sparse gap series | Two, three, or four 160 × 160 blocks with minimum clearances of 128, 256, 384, or 512 pixels. Each combination has an ordered and a jittered version |
+| Single corners | Four blocks in each of the four corners, with ordered and jittered versions |
+| Corner pairs | Three blocks in each of two corners, captured together. Both diagonals and all four edge pairs have ordered and jittered versions |
+| Irregular spread | Two seeded samples for each of four, six, and eight blocks, placed across the panel without a grid |
+| Denser irregular spread | Two seeded samples each at 12, 16, 24, 36, 48, and 64 blocks |
+| Perturbed geometry | Rings, filled disks, spread grids, and four clusters at 16, 36, and 64 blocks, each with mild and strong offsets |
+
+The sparse and corner jitter moves block positions by up to 76 pixels per axis. The perturbed geometries start from the corresponding medium-padding factorial layout. Mild and strong offsets move each block by up to 35% or 72% of its width per axis while preserving clearance. The seed and actual gaps are stored in each protocol. Positions stay fixed through each capture. `prepare --plot` writes 11 comparison sheets and 86 individual PNGs in `slm_placement_images.zip`.
+
+Each capture uses 128 calibration probes and 64 held-out probes. The two-block basis has 255 discrete relative phase settings. These protocols sample the relative phase between the first two blocks without replacement across calibration, test, repeat, and light-check probes, while varying their common phase. The scorer selects default budgets from 16, 32, 64, 80, 96, and 128 probes, using budgets greater than the largest mode count in the comparison.
 
 ## Alternating regions with one transmission matrix
 
