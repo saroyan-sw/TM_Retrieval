@@ -3,7 +3,7 @@
 import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import gzip
 import hashlib
 import json
@@ -11,11 +11,13 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import shutil
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
 from zipfile import ZipFile
+import zlib
 
 import numpy as np
 import scipy
@@ -23,7 +25,7 @@ import scipy
 from run_i12 import (BLAS_ENV, MATCHED, METHODS, peak_working_set, read_json,
                      summarize_group, timed_prepare, write_arrays)
 from tmbench.acquisition import ReadoutSpec, load_capture
-from tmbench.acquisition.patterns import LEVELS_PER_2PI
+from tmbench.acquisition.patterns import LEVELS_PER_2PI, levels_to_field
 from tmbench.benchmark import (AMP_METHODS, PAPER_ITERATIONS, fit, method_family,
                                prediction_metrics, training_variances)
 from tmbench.data import CalibrationSplit
@@ -43,6 +45,34 @@ ITERATIONS = dict(PAPER_ITERATIONS, phaselift=1000, phasemax=1000,
                   phaselift_zero=1000, phasemax_random=1000)
 CPU_LIMITS = {'nominal': 35., 'matched': 8.}
 PIXELS_PER_BLOCK = 2
+CHECKPOINT_DB = 'checkpoints.sqlite'
+
+
+@contextmanager
+def fit_database(output, initialize=False):
+    database = sqlite3.connect(output / CHECKPOINT_DB, timeout=60)
+    try:
+        if initialize:
+            database.execute("PRAGMA journal_mode=WAL")
+            database.execute("CREATE TABLE IF NOT EXISTS fits ("
+                             "arm TEXT, method TEXT, detector INTEGER, record BLOB, estimate BLOB, "
+                             "PRIMARY KEY (arm, method, detector)) WITHOUT ROWID")
+            database.commit()
+        database.execute("PRAGMA synchronous=NORMAL")
+        yield database
+    finally:
+        database.close()
+
+
+def checkpoint_count(output, use_sqlite):
+    if use_sqlite:
+        with fit_database(output) as database:
+            return database.execute("SELECT COUNT(*) FROM fits").fetchone()[0]
+    return sum(1 for _ in (output / 'lab').glob('*/*/*.json'))
+
+
+def pause_requested(pause_file):
+    return pause_file is not None and pause_file.exists()
 
 
 def file_hash(paths):
@@ -92,23 +122,60 @@ def valid_counts(intensity, adc_max):
     return np.isfinite(intensity) & (intensity >= 0) & (intensity < adc_max)
 
 
-def prepare_capture(capture, detector_count, output):
+def load_benchmark_capture(capture, adc_bits):
+    if capture.suffix.lower() == '.npz':
+        with np.load(capture, allow_pickle=False) as archive:
+            splits = []
+            for name in ('train', 'test'):
+                levels = archive[f'{name}_levels']
+                frames = archive[f'{name}_camera']
+                if levels.ndim != 2 or frames.ndim != 3 or len(levels) != len(frames):
+                    raise ValueError(f'Expected paired phase levels and camera frames in {name}')
+                if levels.dtype != np.uint8 or frames.dtype not in (np.uint8, np.uint16):
+                    raise ValueError(f'Expected uint8 phase levels and unsigned camera counts in {name}')
+                splits.append(dict(levels=levels, frames=frames, fields=levels_to_field(levels)))
+        train, test = splits
+        bits = adc_bits or (8 if train['frames'].dtype == np.uint8 else None)
+        if bits is None:
+            raise ValueError('The ADC bit depth of a uint16 simulation archive requires --adc-bits')
+        for split in splits:
+            if bits > np.iinfo(split['frames'].dtype).bits or split['frames'].max(initial=0) >= 2**bits:
+                raise ValueError('The recorded camera counts do not match the ADC bit depth')
+        return train, test, 2**bits - 1, dict(
+            capture_kind='simulation', started=None, finished=None,
+            capture_protocol=dict(protocol_id=capture.stem),
+        )
+
+    if adc_bits is not None:
+        raise ValueError('Measured captures use their recorded ADC bit depth')
+    with capture_directory(capture) as directory:
+        train, test = (load_capture(directory, stage, RAW_COUNTS) for stage in ('train', 'test'))
+    metadata = train['metadata']
+    for name, stage in [('train', train), ('test', test)]:
+        if metadata['splits'][name]['n_completed'] != metadata['splits'][name]['n_requested']:
+            raise ValueError(f'Incomplete {name} stage')
+    adc_max = 2**int(metadata['devices']['camera']['settings']['ADCResolution']) - 1
+    return train, test, adc_max, dict(
+        capture_kind='lab', started=metadata['started'], finished=metadata.get('finished'),
+        capture_protocol=metadata['protocol'],
+    )
+
+
+def prepare_capture(capture, detector_count, output, *, detector_ids=None, adc_bits=None):
     data = output / 'lab_data.npz'
     provenance = output / 'data_info.json'
     source_hash = file_hash(source_files(capture))
     if data.exists() and provenance.exists():
         info = read_json(provenance)
         if (info['source_sha256'] != source_hash or info['requested_detectors'] != detector_count
+                or info.get('requested_detector_ids') != detector_ids or info.get('requested_adc_bits') != adc_bits
                 or info['data_sha256'] != file_hash([data])):
             raise ValueError('Capture, detector count or lab data cache changed. Choose a new output path.')
         return info
 
-    with capture_directory(capture) as directory:
-        train, test = (load_capture(directory, stage, RAW_COUNTS) for stage in ('train', 'test'))
-    metadata = train['metadata']
+    train, test, adc_max, origin = load_benchmark_capture(capture, adc_bits)
     for name, stage in [('train', train), ('test', test)]:
-        if (not len(stage['frames']) or len(stage['frames']) != len(stage['fields'])
-                or metadata['splits'][name]['n_completed'] != metadata['splits'][name]['n_requested']):
+        if not len(stage['frames']) or len(stage['frames']) != len(stage['fields']):
             raise ValueError(f'Incomplete or unpaired {name} stage')
     if (train['frames'].shape[1:] != test['frames'].shape[1:]
             or train['fields'].shape[1] != test['fields'].shape[1]):
@@ -118,21 +185,27 @@ def prepare_capture(capture, detector_count, output):
     # uint8 command wrap is reported in the capture's field encoding.
     commands = [np.asarray(stage['levels'], dtype=np.int64) for stage in (train, test)]
     unique = [set(map(tuple, (levels - levels[:, :1]) % LEVELS_PER_2PI)) for levels in commands]
-    if any(len(items) != len(levels) for items, levels in zip(unique, commands)) or unique[0] & unique[1]:
+    repeats = any(len(items) != len(levels) for items, levels in zip(unique, commands))
+    if unique[0] & unique[1] or (origin['capture_kind'] == 'lab' and repeats):
         raise ValueError('Repeated or overlapping train/test probes up to global phase')
     rank = int(np.linalg.matrix_rank(train['fields']))
     if rank != train['fields'].shape[1]:
         raise ValueError(f'Training probe matrix has rank {rank} and cannot calibrate every input mode')
 
     frame_shape = train['frames'].shape[1:]
-    adc_max = 2**int(metadata['devices']['camera']['settings']['ADCResolution']) - 1
     clean = np.flatnonzero(valid_counts(train['frames'], adc_max).all(axis=0).ravel())
-    if not len(clean):
-        raise ValueError('No detectors have complete, unclipped training observations')
-    if detector_count == 'full':
+    if detector_ids is not None:
+        if (not detector_ids or len(set(detector_ids)) != len(detector_ids)
+                or any(type(i) is not int or not 0 <= i < np.prod(frame_shape) for i in detector_ids)):
+            raise ValueError('The fixed detector list must contain unique camera pixel IDs')
+        ids = np.asarray(detector_ids)
+        selection = 'Fixed camera pixel IDs with a per-pixel mask for clipped readings'
+    elif detector_count == 'full':
         ids = np.arange(np.prod(frame_shape))
         selection = 'All camera pixels in row-major order with a per-pixel mask for clipped readings'
     else:
+        if not len(clean):
+            raise ValueError('No detectors have complete, unclipped training observations')
         count = len(clean) if detector_count == 'all' else min(detector_count, len(clean))
         ids = clean[np.linspace(0, len(clean) - 1, count, dtype=int)]
         selection = 'Evenly spaced indices in the row-major train-clean detector IDs'
@@ -151,13 +224,13 @@ def prepare_capture(capture, detector_count, output):
     info = dict(
         capture=str(capture), source_sha256=source_hash, data_sha256=file_hash([data]),
         requested_detectors=detector_count, detector_ids=ids.tolist(), frame_shape=list(frame_shape),
+        requested_detector_ids=detector_ids, requested_adc_bits=adc_bits,
         raw_detector_count=int(np.prod(frame_shape)), train_clean_detector_count=len(clean),
         selection=selection,
         detector_index='row * frame width + column', adc_max=adc_max, intensity_unit='raw counts',
         input_modes=rank, levels_per_2pi=LEVELS_PER_2PI, train_probes=len(train['fields']),
         test_probes=len(test['fields']), train_observations=int(arrays['train_valid'].sum()),
-        test_observations=int(arrays['test_valid'].sum()), started=metadata['started'],
-        finished=metadata.get('finished'), capture_protocol=metadata['protocol'],
+        test_observations=int(arrays['test_valid'].sum()), **origin,
     )
     write_json(provenance, info)
     return info
@@ -230,7 +303,8 @@ def worker_data(output):
     return ids, splits
 
 
-def run_family(family, tasks, indices, output, pilot, inputs, prepared, worker, compact):
+def run_family(family, tasks, indices, output, pilot, inputs, prepared, worker, compact,
+               database=None, pause_file=None):
     ids, splits = inputs
     X, Y, valid = splits['train']
     pending = [(arm, method, index, output / 'lab' / arm / method / f'{ids[index]}.json')
@@ -239,9 +313,16 @@ def run_family(family, tasks, indices, output, pilot, inputs, prepared, worker, 
     masked_models = {}
     written = 0
     for arm, method, index, path in pending:
-        if path.exists():
-            continue
+        if pause_requested(pause_file):
+            break
         detector = int(ids[index])
+        if database is not None:
+            exists = database.execute("SELECT 1 FROM fits WHERE arm=? AND method=? AND detector=?",
+                                      (arm, method, detector)).fetchone()
+        else:
+            exists = path.exists()
+        if exists:
+            continue
         seed = [SEED, detector, 12]
         max_iter = ITERATIONS[method] if arm == 'nominal' else MATCHED_ITERATIONS
         cpu_seconds = CPU_LIMITS[arm]
@@ -287,13 +368,20 @@ def run_family(family, tasks, indices, output, pilot, inputs, prepared, worker, 
             except (ValueError, FloatingPointError, np.linalg.LinAlgError) as error:
                 status.update(status='failed', reason=str(error), solve_cpu_seconds=time.process_time() - cpu,
                               solve_wall_seconds=time.perf_counter() - start)
-        path.parent.mkdir(parents=True, exist_ok=True)
         record.update(finite=x is not None, worker_peak_rss_bytes=peak_working_set(), **status)
         if x is not None:
             for name, (design, observed, mask) in splits.items():
                 record[name] = prediction_metrics(design, x, observed[:, index], mask[:, index])
-            write_arrays(path.with_suffix('.npz'), A_row=x)
-        write_json(path, record)
+        if database is not None:
+            encoded = zlib.compress(json.dumps(record, allow_nan=False, separators=(',', ':')).encode(), level=1)
+            estimate = zlib.compress(np.asarray(x, dtype='<c16').tobytes(), level=1) if x is not None else None
+            with database:
+                database.execute("INSERT INTO fits VALUES (?, ?, ?, ?, ?)", (arm, method, detector, encoded, estimate))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if x is not None:
+                write_arrays(path.with_suffix('.npz'), A_row=x)
+            write_json(path, record)
         written += 1
     return written
 
@@ -322,18 +410,28 @@ def summarize(output, info, tasks, pilot):
         baselines = baseline_rows(data)
     estimates = dict(detector_ids=ids)
     grouped = defaultdict(list, {BASELINE: baselines})
-    for arm, method in tasks:
-        matrix = np.full((len(ids), n_modes), complex(np.nan, np.nan))
-        for index, detector in enumerate(ids):
-            path = output / 'lab' / arm / method / f'{detector}.json'
-            if not path.exists():
-                continue
-            record = read_json(path)
-            if record['finite']:
-                with np.load(path.with_suffix('.npz'), allow_pickle=False) as row:
-                    matrix[index] = row['A_row']
-            grouped[arm, method].append(record)
-        estimates[f'{arm}__{method}'] = matrix
+    with fit_database(output) if info.get('sqlite_checkpoints') else nullcontext() as database:
+        positions = {int(detector): index for index, detector in enumerate(ids)}
+        for arm, method in tasks:
+            matrix = np.full((len(ids), n_modes), complex(np.nan, np.nan))
+            if database is not None:
+                rows = database.execute("SELECT detector, record, estimate FROM fits "
+                                        "WHERE arm=? AND method=? ORDER BY detector", (arm, method))
+                for detector, encoded, estimate in rows:
+                    grouped[arm, method].append(json.loads(zlib.decompress(encoded)))
+                    if estimate is not None:
+                        matrix[positions[detector]] = np.frombuffer(zlib.decompress(estimate), dtype='<c16')
+            else:
+                for index, detector in enumerate(ids):
+                    path = output / 'lab' / arm / method / f'{detector}.json'
+                    if not path.exists():
+                        continue
+                    record = read_json(path)
+                    if record['finite']:
+                        with np.load(path.with_suffix('.npz'), allow_pickle=False) as row:
+                            matrix[index] = row['A_row']
+                    grouped[arm, method].append(record)
+            estimates[f'{arm}__{method}'] = matrix
     write_arrays(output / 'estimates.npz', **estimates)
 
     groups = []
@@ -359,7 +457,7 @@ def summarize(output, info, tasks, pilot):
     print(json.dumps(completion, indent=2), flush=True)
 
 
-def run_worker(output, shard, workers):
+def run_worker(output, shard, workers, pause_file=None):
     config = read_json(output / 'run_config.json')
     pilot = read_json(output / 'pilot.json')
     inputs = worker_data(output)
@@ -369,23 +467,28 @@ def run_worker(output, shard, workers):
     blocks = range(PIXELS_PER_BLOCK*shard, count, PIXELS_PER_BLOCK*workers)
     prepared = {}
     written = 0
-    for completed, first in enumerate(blocks, 1):
-        indices = range(first, min(first + PIXELS_PER_BLOCK, count))
-        for family in families:
-            written += run_family(family, tasks, indices, output, pilot, inputs, prepared, shard,
-                                  config['compact_checkpoints'])
-        if completed == len(blocks) or completed % 10 == 0:
-            print(f'Worker {shard + 1}/{workers}: {completed}/{len(blocks)} blocks, '
-                  f'{written} new fits.', flush=True)
+    with fit_database(output) if config.get('sqlite_checkpoints') else nullcontext() as database:
+        for completed, first in enumerate(blocks, 1):
+            if pause_requested(pause_file):
+                break
+            indices = range(first, min(first + PIXELS_PER_BLOCK, count))
+            for family in families:
+                written += run_family(family, tasks, indices, output, pilot, inputs, prepared, shard,
+                                      config['compact_checkpoints'], database, pause_file)
+            if completed == len(blocks) or completed % 10 == 0:
+                print(f'Worker {shard + 1}/{workers}: {completed}/{len(blocks)} blocks, '
+                      f'{written} new fits.', flush=True)
 
 
-def run_lab_jobs(workers, output):
+def run_lab_jobs(workers, output, pause_file=None):
     if workers == 1:
-        run_worker(output, 0, 1)
+        run_worker(output, 0, 1, pause_file)
         return
     # Each subprocess keeps its own CPU budget and reads the data only once.
     command = [sys.executable, '-u', str(Path(__file__).resolve()), '--output', str(output),
                '--workers', str(workers)]
+    if pause_file is not None:
+        command.extend(['--pause-file', str(pause_file)])
     with ThreadPoolExecutor(max_workers=workers) as pool:
         pending = [pool.submit(subprocess.run, [*command, '--worker-shard', str(index)], check=True)
                    for index in range(workers)]
@@ -399,13 +502,18 @@ def main():
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--workers', type=int, default=1)
     parser.add_argument('--detectors', default='32', help='Train-clean sample size, all train-clean pixels, or full camera')
+    parser.add_argument('--detector-ids', type=Path, help='Reuse camera pixel IDs from a benchmark data_info.json')
+    parser.add_argument('--adc-bits', type=int, choices=(8, 10, 12, 16),
+                        help='ADC bit depth for simulated captures (defaults to 8 for uint8)')
     parser.add_argument('--methods', nargs='+', choices=(*METHODS, *VARIANTS), default=METHODS)
     parser.add_argument('--arms', nargs='+', choices=CPU_LIMITS, default=tuple(CPU_LIMITS))
     parser.add_argument('--compact', action='store_true', help='Keep scores and status, omitting per-iteration histories')
+    parser.add_argument('--sqlite-checkpoints', action='store_true', help='Store atomic per-fit results in SQLite')
+    parser.add_argument('--pause-file', type=Path, help='Pause at the next fit boundary when this file exists')
     parser.add_argument('--worker-shard', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker_shard is not None:
-        run_worker(args.output, args.worker_shard, args.workers)
+        run_worker(args.output, args.worker_shard, args.workers, args.pause_file)
         return
     try:
         count = args.detectors if args.detectors in ('all', 'full') else int(args.detectors)
@@ -423,7 +531,8 @@ def main():
     start = time.perf_counter()
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
-    info = prepare_capture(args.capture, count, output)
+    detector_ids = read_json(args.detector_ids)['detector_ids'] if args.detector_ids else None
+    info = prepare_capture(args.capture, count, output, detector_ids=detector_ids, adc_bits=args.adc_bits)
     source = Path(__file__).resolve()
     code = [source, source.with_name('run_i12.py')] + sorted(
         (source.parents[1] / 'src' / 'tmbench').rglob('*.py')
@@ -444,21 +553,32 @@ def main():
                              'coefficient_nmse': 'No independent complex transmission matrix',
                              'image_recovery': 'No known image target in the capture'},
     )
+    if args.sqlite_checkpoints:
+        identity['sqlite_checkpoints'] = True
     identity_path = output / 'run_config.json'
     if identity_path.exists() and read_json(identity_path) != identity:
         raise ValueError('Code, solver settings or methods changed. Choose a new output path.')
     if not identity_path.exists():
         write_json(identity_path, identity)
+    if args.sqlite_checkpoints:
+        with fit_database(output, initialize=True):
+            pass
     pilot = make_pilot(output)
     count = len(info['detector_ids'])
     expected = count*len(tasks)
-    existing = sum(1 for _ in (output / 'lab').glob('*/*/*.json'))
+    existing = checkpoint_count(output, args.sqlite_checkpoints)
     print(f'Lab capture: {info["train_probes"]} train, {info["test_probes"]} held out, '
           f'{count} detectors, {expected} solver fits, {workers} workers. '
           f'{existing} fits checkpointed before this invocation.', flush=True)
     prepared = time.perf_counter()
-    run_lab_jobs(workers, output)
+    run_lab_jobs(workers, output, args.pause_file)
     solved = time.perf_counter()
+    recorded = checkpoint_count(output, args.sqlite_checkpoints)
+    if recorded != expected:
+        if pause_requested(args.pause_file) and recorded < expected:
+            print(f'Paused {output} with {recorded}/{expected} completed fits.', flush=True)
+            return
+        raise RuntimeError(f'Expected {expected} checkpoints, found {recorded}')
     summarize(output, dict(**info, **identity), tasks, pilot)
     timing = dict(setup_wall_seconds=prepared-start, workers_wall_seconds=solved-prepared,
                   summary_wall_seconds=time.perf_counter()-solved, total_wall_seconds=time.perf_counter()-start,

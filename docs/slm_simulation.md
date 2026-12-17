@@ -37,6 +37,17 @@ The fitter only sees noisy training intensities. The report scores held-out meas
 
 ## Run the study
 
+To generate 96 × 96 camera frames for the static layouts with fitting disabled, use
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+.\.venv\Scripts\python.exe scripts/simulate_slm_experiment.py --data-only --suite all --camera-side 96 --input-grid 64 --models gaussian_correlated --adc-bits 8 --mean-counts 29 --budgets 3000 --test-probes 500 --repeats 1 --workers 8 --plot --output runs/slm_camera96_lab_budget_data
+```
+
+The static data-only budget defaults to 3,000 training frames and 500 test frames per layout. Each `captures/<model>/seed_<seed>/<layout>.npz` stores the phase commands and two camera arrays with shapes `(3000, 96, 96)` and `(500, 96, 96)`. The summary includes the archive paths and clipping fractions. Large splits repeat offsets within their respective pools, keeping the two-mode training and test relative phases disjoint. Both split names are kept for later fitting.
+
+For the fitting studies, use
+
 ```powershell
 $env:OPENBLAS_NUM_THREADS = '1'
 $py = '.\.venv\Scripts\python.exe'
@@ -49,6 +60,22 @@ $py = '.\.venv\Scripts\python.exe'
 `summary.json` records matrix sizes, seeds, exposure counts, and errors. Example `.npz` files include the input phase levels, captured train and test camera arrays, expected test intensities, the effective complex TM, and the coherent background. The core plot compares held-out error across probe budgets. The camera figure pairs simulated phase patterns and noisy camera images at the same exposure.
 
 The regional schedule uses one 128-mode TM. Corner-only exposures set the inactive half of the input vector to zero. Joint exposures address both corners. The alternating and grouped arms receive the exact same noisy observations in different orders, so differences at intermediate budgets come from which observations they have seen. The scorer requires joint exposures for the fitted detector before reporting joint prediction error. Regional example files also store the active-mode mask and canonical probe index for each training exposure.
+
+## Resumable full-camera benchmark
+
+The sweep runs the original lab grid first and then each static layout in the capture manifest. It fits every pixel using the same nominal and matched configurations as the lab benchmark. On the 96 × 96 camera, each layout therefore has 9,216 detector pixels and 165,888 solver fits. A completed solver fit and its coefficient vector are committed together to a per-layout SQLite database.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$captures = 'runs/slm_camera96_lab_budget_data'
+$sweep = 'runs/slm_full_camera_benchmark'
+& $py scripts/run_simulation_benchmarks.py run --capture-run $captures --output $sweep --workers 16
+& $py scripts/run_simulation_benchmarks.py status --output $sweep
+& $py scripts/run_simulation_benchmarks.py pause --output $sweep
+& $py scripts/run_simulation_benchmarks.py run --capture-run $captures --output $sweep --workers 16 --resume
+```
+
+Run the status and pause commands from another terminal while the sweep is active. The pause request lets each worker finish its current fit. After an interruption, the next invocation skips committed fits and retries any fit that was interrupted before committing. Keep the same capture manifest, solver code, and worker count for the resumed run.
 
 ## Completed runs
 
