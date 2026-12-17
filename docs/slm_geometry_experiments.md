@@ -4,6 +4,8 @@ Measure how physical macropixel placement and footprint affect the number of pro
 
 The lab archive and the new study answer different questions about the input patterns. [Original phase controls, hypotheses, and comparison plan](slm_experiment_question.md)
 
+The shared-material simulation projects each layout onto a common synthetic matrix and generates camera frames for phase retrieval. [Simulation design and matrix sizes](slm_simulation.md)
+
 ## Geometry sweep
 
 Cross all four placements with all six footprints for 24 conditions per block.

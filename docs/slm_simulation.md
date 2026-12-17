@@ -1,0 +1,48 @@
+# Shared-material simulation of the Meadowlark experiment
+
+The simulator displays phase commands, propagates the complex field through a synthetic material, and records noisy camera intensities. Every layout in one material draw uses the same underlying matrix. This lets a geometry change move, resize, or group the input modes on one material instead of changing the material between conditions.
+
+## Which matrix size we use
+
+The underlying matrix `T` is indexed by modeled SLM cells and simulated camera pixels. The defaults divide the 1,024 × 1,024 SLM into a **64 × 64 grid of 16 × 16 physical pixels** and simulate a **32 × 32 camera**. This gives a complex **4,096 × 1,024** matrix. Those dimensions are a simulation resolution. They do not estimate the physical number of independent optical modes.
+
+Each layout supplies a sparse projection `B` with one row per commanded macropixel and one column per simulated SLM cell. A weight is the fraction of the cell covered by the macropixel, multiplied by the modeled illumination amplitude. This handles boundaries, narrow gaps, and shaped masks even when they cut through a cell. The projection approximates the field within each cell as uniform. Use `--input-grid 128` to make the cells 8 × 8 physical pixels.
+
+```text
+B                  (macropixels × modeled SLM cells)
+T                  (modeled SLM cells × camera pixels)
+T_layout = B @ T   (macropixels × camera pixels)
+field = X @ T_layout + background
+camera = digitize(poisson(|field|²) + read noise)
+```
+
+`X` contains the complex phase commands, with one column per macropixel. Propagation is linear in the complex field. The intensity measurement discards phase, so the experiment still needs phase retrieval to estimate `T_layout` from displayed commands and captured intensities.
+
+| Layout | Effective matrix with the default simulation camera | Effective matrix for all 96 × 96 raw lab camera pixels |
+| --- | --- | --- |
+| 64 blocks | 64 × 1,024 | 64 × 9,216 |
+| 16 blocks | 16 × 1,024 | 16 × 9,216 |
+| 4 blocks | 4 × 1,024 | 4 × 9,216 |
+| Joint 128-mode layout | 128 × 1,024 | 128 × 9,216 |
+
+Using a single polarization channel in the lab gives 48 × 48 camera samples and 2,304 matrix columns. The simulation generates the whole chosen camera frame and fits a fixed subset of output pixels by default, so fitting time stays manageable. The saved example arrays use the full simulated camera shape.
+
+## What is simulated
+
+The `iid` model uses spatially uniform illumination and independent complex material coefficients. The `gaussian_correlated` model uses a centered Gaussian illumination amplitude with a standard deviation of 280 physical SLM pixels and smooths the complex material coefficients across nearby input cells with a 32-pixel Gaussian kernel. The `gaussian` and `correlated` options apply those assumptions separately. These settings are synthetic choices. Comparing the two default models together changes both the beam and the material correlation, so a difference between them alone cannot identify one cause.
+
+Each material draw sets exposure once from the original lab grid and applies it to every compared layout. A corner layout with weaker modeled illumination therefore receives fewer counts. The camera adds Poisson fluctuations, an optional Gaussian read noise, and quantization. The default 12-bit camera emphasizes retrieval before clipping. The 8-bit run below uses the lab crop dimensions and an exposure chosen to approximate the original capture's mean of 29 raw counts. It models counts as if they were photoelectrons, without a measured gain calibration. It also uses independent synthetic camera output samples and a shared coherent background. Measured optics, camera noise, and sensor correlations can change the physical result.
+
+The fitter only sees noisy training intensities. The report scores held-out measurements and also compares the recovered predictions with noiseless synthetic images. Since the true TM is available, it reports a coefficient error after aligning the common phase separately at each fitted detector, plus the stable rank of the effective TM. Stable rank measures the spread of matrix energy across optical modes. It can be smaller than the number of commanded blocks. Training and test data use disjoint relative-phase offsets on their first two modes. The two-block case cycles through its available training offsets at large exposure budgets.
+
+## Run the study
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+$py = '.\.venv\Scripts\python.exe'
+& $py scripts/simulate_slm_experiment.py --output runs/slm_simulation_core --plot
+& $py scripts/simulate_slm_experiment.py --suite all --output runs/slm_simulation_all --repeats 1 --fit-detectors 8 --budgets 100 400 600 --iterations 40 --starts 2
+& $py scripts/simulate_slm_experiment.py --output runs/slm_simulation_camera96 --camera-side 96 --input-grid 32 --adc-bits 8 --mean-counts 29 --models gaussian_correlated --conditions lab_grid full_panel_16_tight full_panel_04_tight --fit-detectors 12 --repeats 1 --budgets 100 400 600 --iterations 60 --starts 3 --plot
+```
+
+`summary.json` records matrix sizes, seeds, exposure counts, and errors. Example `.npz` files include the input phase levels, captured train and test camera arrays, expected test intensities, the effective complex TM, and the coherent background. The core plot compares held-out error across probe budgets. The camera figure pairs simulated phase patterns and noisy camera images at the same exposure.
