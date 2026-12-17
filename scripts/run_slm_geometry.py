@@ -136,6 +136,16 @@ def combined_layout_archive(output):
     temporary.replace(destination)
 
 
+def regional_training(name, block):
+    top, bottom, both = (0, 64), (64, 128), (0, 128)
+    first, second = (top, bottom) if block % 2 == 0 else (bottom, top)
+    batches = [first, second, both, first, second, both, first, second]
+    order = [0, 3, 2, 6, 1, 5, 4, 7] if name == "regional_grouped" else list(range(8))
+    if name == "regional_mixed":
+        batches = [both] * 8
+    return dict(n_patterns=REGIONAL_BUDGETS[-1], mode_batches=batches, batch_order=order)
+
+
 def prepare(output, block, plot, suite="geometry", append=False):
     manifest_name = "manifest.json"
     if append:
@@ -176,15 +186,11 @@ def prepare(output, block, plot, suite="geometry", append=False):
             protocol["repeats"]["relative_phase_start"] = train_count + test_count
             protocol["dark"]["relative_phase_start"] = train_count + test_count + protocol["repeats"]["n_probes"]
         elif suite == "regional":
-            top, bottom, both = (0, 64), (64, 128), (0, 128)
             # Alternate which corner leads by lab block while keeping canonical probe IDs fixed.
-            first, second = (top, bottom) if block % 2 == 0 else (bottom, top)
-            train.update(n_patterns=REGIONAL_BUDGETS[-1],
-                         mode_batches=[first, second, both, first, second, both, first, second])
-            if name == "regional_grouped":
-                train["batch_order"] = [0, 3, 2, 6, 1, 5, 4, 7]
-            if name == "regional_mixed":
-                train["mode_batches"] = [both] * 8
+            schedule = regional_training(name, block)
+            if name != "regional_grouped":
+                del schedule["batch_order"]  # preserve the stored identity-order protocol format
+            train.update(schedule)
         layouts[name] = layout_for(hardware, protocol)
         protocols[name] = protocol
     conditions = {name: f"{name}.json" for name in protocols}

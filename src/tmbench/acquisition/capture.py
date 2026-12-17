@@ -272,6 +272,20 @@ def _has_repeats(protocol: dict) -> bool:
     return repeats.get("n_probes", 0) > 0 and repeats.get("n_cycles", 0) > 0
 
 
+def mode_batch_indices(n_probes: int, n_modes: int, ranges: list, order: list) -> tuple[np.ndarray, np.ndarray]:
+    """Return presentation indices and active-mode masks for a batch schedule."""
+    if not ranges or n_probes % len(ranges) or sorted(order) != list(range(len(ranges))):
+        raise ValueError("Mode batches require equally sized batches and a batch permutation")
+    batch_size = n_probes // len(ranges)
+    masks = np.zeros((len(ranges), n_modes), dtype=bool)
+    for batch, (start, stop) in enumerate(ranges):
+        if type(start) is not int or type(stop) is not int or not 0 <= start < stop <= n_modes:
+            raise ValueError("Mode batches must specify nonempty ranges within the mode vector")
+        masks[batch, start:stop] = True
+    indices = np.arange(n_probes).reshape(len(ranges), batch_size)[order].ravel()
+    return indices, np.repeat(masks[order], batch_size, axis=0)
+
+
 def _probe_stage(name: str, split: dict, pattern: dict, layout: MacropixelLayout) -> dict:
     n_modes, n_probes = pattern["n_modes"], split["n_patterns"]
     levels = _phase_commands(pattern, split, n_probes, split["seed"])
@@ -280,18 +294,10 @@ def _probe_stage(name: str, split: dict, pattern: dict, layout: MacropixelLayout
     if "mode_batches" in split:
         ranges = split["mode_batches"]
         order = split.get("batch_order", list(range(len(ranges))))
-        if (not ranges or n_probes % len(ranges) or sorted(order) != list(range(len(ranges)))
-                or layout.mode_origins is None):
-            raise ValueError("Mode batches require explicit origins, equally sized batches and a batch permutation")
-        batch_size = n_probes // len(ranges)
-        masks = np.zeros((len(ranges), n_modes), dtype=bool)
-        for batch, (start, stop) in enumerate(ranges):
-            if type(start) is not int or type(stop) is not int or not 0 <= start < stop <= n_modes:
-                raise ValueError("Mode batches must specify nonempty ranges within the mode vector")
-            masks[batch, start:stop] = True
-        indices = np.arange(n_probes).reshape(len(ranges), batch_size)[order].ravel()
+        if layout.mode_origins is None:
+            raise ValueError("Mode batches require explicit origins")
+        indices, active = mode_batch_indices(n_probes, n_modes, ranges, order)
         levels = levels[indices]
-        active = np.repeat(masks[order], batch_size, axis=0)
         save.update(active_modes=active, probe_index=indices)
     return {"name": name, "kind": "probes", "n": n_probes, "levels": levels,
             "render": lambda k: layout.render(levels[k], active[k] if active is not None else None),

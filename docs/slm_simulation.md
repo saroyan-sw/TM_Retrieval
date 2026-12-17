@@ -43,6 +43,23 @@ $py = '.\.venv\Scripts\python.exe'
 & $py scripts/simulate_slm_experiment.py --output runs/slm_simulation_core --plot
 & $py scripts/simulate_slm_experiment.py --suite all --output runs/slm_simulation_all --repeats 1 --fit-detectors 8 --budgets 100 400 600 --iterations 40 --starts 2
 & $py scripts/simulate_slm_experiment.py --output runs/slm_simulation_camera96 --camera-side 96 --input-grid 32 --adc-bits 8 --mean-counts 29 --models gaussian_correlated --conditions lab_grid full_panel_16_tight full_panel_04_tight --fit-detectors 12 --repeats 1 --budgets 100 400 600 --iterations 60 --starts 3 --plot
+& $py scripts/simulate_slm_experiment.py --suite regional --models gaussian_correlated --output runs/slm_simulation_regional_joint --fit-detectors 12 --repeats 2 --iterations 80 --starts 3 --plot
 ```
 
 `summary.json` records matrix sizes, seeds, exposure counts, and errors. Example `.npz` files include the input phase levels, captured train and test camera arrays, expected test intensities, the effective complex TM, and the coherent background. The core plot compares held-out error across probe budgets. The camera figure pairs simulated phase patterns and noisy camera images at the same exposure.
+
+The regional schedule uses one 128-mode TM. Corner-only exposures set the inactive half of the input vector to zero. Joint exposures address both corners. The alternating and grouped arms receive the exact same noisy observations in different orders, so differences at intermediate budgets come from which observations they have seen. The scorer requires joint exposures for the fitted detector before reporting joint prediction error. Regional example files also store the active-mode mask and canonical probe index for each training exposure.
+
+## Completed runs
+
+The core run processed 16 layouts under each of two models and three material seeds, for 96 trials. At 100 training exposures, the median held-out amplitude error relative to the noiseless synthetic camera was lower for fewer full-panel blocks in both models.
+
+| Full-panel grid | Uniform independent model | Gaussian illumination and correlated material |
+| --- | ---: | ---: |
+| 64 blocks | 0.924 | 0.901 |
+| 16 blocks | 0.032 | 0.030 |
+| 4 blocks | 0.025 | 0.012 |
+
+The static sweep processed all 255 static protocols under both models for one material seed, for 510 trials. A finer 128 × 128 input grid also gave lower 100-exposure errors for the 16- and 4-block grids than for the lab grid. That simulation draws its own material at the finer resolution. The 96 × 96, 8-bit camera run generated full-size frames and reported clipping separately. These comparisons quantify calibration of each layout's own input basis under the chosen model. The 4-block grid offers less spatial control than the 64-block grid, even when its fitted predictions are more accurate.
+
+In the joint regional run, the median error after 300 exposures was 0.765 for alternating corner batches and 1.270 for grouped batches. At 800 exposures, both arms gave 0.309 once they had seen the same observations. The fully mixed arm reached 0.252 at 800 exposures and illuminated both corners on every shot.
